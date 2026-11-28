@@ -174,4 +174,8 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
     ErrorCode FINANCE_RECEIPT_NO_EXISTS = new ErrorCode(1_030_602_004, "生成收款单号失败，请重新提交");
     ErrorCode FINANCE_RECEIPT_UPDATE_FAIL_APPROVE = new ErrorCode(1_030_602_005, "收款单({})已审核，无法修改");
 
+    // ========== ERP-FMS 联动 1-030-700-000 ==========
+    ErrorCode ERP_FMS_VOUCHER_POSTED_CANNOT_UNAPPROVE = new ErrorCode(1_030_700_000,
+            "该单据已生成的财务凭证已经过账，请先到 FMS 凭证管理里反过账或红字冲销后再反审核");
+
 }

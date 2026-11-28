@@ -86,6 +86,12 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
     }
 
     @Override
+    public Long getDefaultBusinessAccountSetId() {
+        FmsFinanceParameterDO financeParameter = financeParameterMapper.selectDefaultBusinessAccountSet();
+        return financeParameter == null ? null : financeParameter.getDefaultBusinessAccountSetId();
+    }
+
+    @Override
     public String convertStandardSubjectCode(String standardCode, String subjectCodeRule) {
         // 1. 解析标准编码规则和账套实际编码规则
         List<Integer> standardRules = parseSubjectCodeRules(FmsFinanceParameterDO.DEFAULT_SUBJECT_CODE_RULE);

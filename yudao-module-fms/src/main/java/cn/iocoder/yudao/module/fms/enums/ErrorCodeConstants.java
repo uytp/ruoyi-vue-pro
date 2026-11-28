@@ -327,4 +327,13 @@ public interface ErrorCodeConstants {
     ErrorCode SALARY_EXPENSE_SUBJECT_MISSING = new ErrorCode(1_052_114_019, "工资项目【{}】没有配置对应的会计科目，请先在工资项目设置里补充");
     ErrorCode SALARY_PAYABLE_SUBJECT_MISSING = new ErrorCode(1_052_114_020, "没有找到“应付职工薪酬”科目（编码 2211），请先在科目设置里添加");
 
+    // ========== ERP-FMS 联动 1-052-115-000 ==========
+    ErrorCode ERP_INTEGRATION_DEFAULT_ACCOUNT_SET_NOT_CONFIGURED = new ErrorCode(1_052_115_000,
+            "尚未配置进销存默认记账账套，请先在财务参数里设置默认记账账套");
+    ErrorCode ERP_INTEGRATION_SUBJECT_CODE_MISSING = new ErrorCode(1_052_115_001, "没有找到编码为 {} 的科目【{}】，请先在科目设置里添加");
+    ErrorCode ERP_INTEGRATION_VOUCHER_WORD_MISSING = new ErrorCode(1_052_115_002, "当前账套还没有配置凭证字，请先在凭证字设置里添加");
+    ErrorCode ERP_INTEGRATION_INVENTORY_SUBJECT_MISSING = new ErrorCode(1_052_115_003,
+            "没有找到可用的存货科目：产品分类未配置，且财务参数里也没有设置全局默认存货科目");
+    ErrorCode ERP_INTEGRATION_INCOME_SUBJECT_MISSING = new ErrorCode(1_052_115_004, "财务参数里没有设置全局默认主营业务收入科目");
+
 }

@@ -50,5 +50,11 @@ public class ErpProductCategoryDO extends BaseDO {
      * 枚举 {@link cn.iocoder.yudao.framework.common.enums.CommonStatusEnum}
      */
     private Integer status;
+    /**
+     * 对应FMS存货类科目编号；为空则使用财务参数里的全局默认存货科目
+     *
+     * 关联 FmsSubjectDO 的 id（FMS侧，跨模块不直接引用类型）
+     */
+    private Long fmsInventorySubjectId;
 
 }

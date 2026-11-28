@@ -86,5 +86,11 @@ public class ErpCustomerDO extends BaseDO {
      * 开户地址
      */
     private String bankAddress;
+    /**
+     * 自动关联的FMS辅助核算项目编号（客户类型），首次生成凭证时若为空自动创建
+     *
+     * 关联 FmsAuxiliaryItemDO 的 id（FMS侧，跨模块不直接引用类型）
+     */
+    private Long fmsAuxiliaryItemId;
 
 }

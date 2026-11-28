@@ -24,6 +24,13 @@
             <version>${revision}</version>
         </dependency>
 
+        <!-- FMS 联动：ERP 单据审核后自动生成 FMS 凭证 -->
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-fms</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
         <!-- 业务组件 -->
 
         <!-- Web 相关 -->

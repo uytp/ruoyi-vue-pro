@@ -82,5 +82,11 @@ public class ErpFinanceReceiptDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 关联FMS凭证编号（审核后自动生成，反审核时据此校验/清理）
+     *
+     * 关联 FmsVoucherDO 的 id（FMS侧，跨模块不直接引用类型）
+     */
+    private Long fmsVoucherId;
 
 }

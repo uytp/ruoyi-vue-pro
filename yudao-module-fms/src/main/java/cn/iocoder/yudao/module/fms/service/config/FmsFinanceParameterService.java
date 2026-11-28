@@ -53,4 +53,14 @@ public interface FmsFinanceParameterService {
      */
     void updateFinanceParameter(FmsFinanceParameterUpdateReqVO updateReqVO, Long userId);
 
+    /**
+     * 获得进销存默认记账账套编号（用于 ERP 没有账套概念、只有租户时，确定应归属哪个账套记账）
+     *
+     * 按当前租户查本表所有账套的财务参数，取配置了该字段的那一行。
+     * 未配置时返回 null，调用方自行决定是否报错。
+     *
+     * @return 默认记账账套编号，未配置时为 null
+     */
+    Long getDefaultBusinessAccountSetId();
+
 }

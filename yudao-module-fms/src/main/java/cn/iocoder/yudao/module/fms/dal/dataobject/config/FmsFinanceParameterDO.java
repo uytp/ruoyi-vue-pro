@@ -79,5 +79,21 @@ public class FmsFinanceParameterDO extends BaseDO {
      * 纳税人识别号
      */
     private String taxpayerNumber;
+    /**
+     * ERP单据审核后是否自动生成FMS凭证的全局开关，默认关闭
+     */
+    private Boolean erpAutoVoucherEnabled;
+    /**
+     * ERP联动：全局默认存货科目编号（产品分类未配置时回退使用）
+     */
+    private Long erpDefaultInventorySubjectId;
+    /**
+     * ERP联动：全局默认主营业务收入科目编号
+     */
+    private Long erpDefaultIncomeSubjectId;
+    /**
+     * 进销存默认记账账套编号：ERP只有租户、没有账套概念，按租户查询本表时，取配置了此字段的那一行账套作为默认记账账套
+     */
+    private Long defaultBusinessAccountSetId;
 
 }

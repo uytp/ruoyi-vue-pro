@@ -52,5 +52,11 @@ public class ErpAccountDO extends BaseDO {
      * 是否默认
      */
     private Boolean defaultStatus;
+    /**
+     * 对应FMS银行存款/库存现金类科目编号；为空则该账户下的收付款单无法生成凭证
+     *
+     * 关联 FmsSubjectDO 的 id（FMS侧，跨模块不直接引用类型）
+     */
+    private Long fmsSubjectId;
 
 }
