@@ -42,6 +42,16 @@ public interface ErpFinanceReceiptMapper extends BaseMapperX<ErpFinanceReceiptDO
                 .eq(ErpFinanceReceiptDO::getId, id).eq(ErpFinanceReceiptDO::getStatus, status));
     }
 
+    /**
+     * 更新状态，并显式清空 fms_voucher_id（MyBatis-Plus 默认不更新 null 字段，故需要 .set(..., null) 显式处理）
+     */
+    default int updateByIdAndStatusAndClearVoucherId(Long id, Integer status, Integer newStatus) {
+        return update(new LambdaUpdateWrapper<ErpFinanceReceiptDO>()
+                .eq(ErpFinanceReceiptDO::getId, id).eq(ErpFinanceReceiptDO::getStatus, status)
+                .set(ErpFinanceReceiptDO::getStatus, newStatus)
+                .set(ErpFinanceReceiptDO::getFmsVoucherId, null));
+    }
+
     default ErpFinanceReceiptDO selectByNo(String no) {
         return selectOne(ErpFinanceReceiptDO::getNo, no);
     }

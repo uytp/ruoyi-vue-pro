@@ -96,4 +96,9 @@ public class FmsFinanceParameterDO extends BaseDO {
      */
     private Long defaultBusinessAccountSetId;
 
+    /**
+     * ERP联动：现金折扣（付款单/收款单优惠金额）默认挂的财务费用类科目编号
+     */
+    private Long erpDefaultCashDiscountSubjectId;
+
 }

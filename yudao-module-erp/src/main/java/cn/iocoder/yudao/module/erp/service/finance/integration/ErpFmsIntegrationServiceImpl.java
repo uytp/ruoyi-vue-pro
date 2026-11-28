@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.erp.service.finance.integration;
 
+import java.math.BigDecimal;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.auxiliaryitem.FmsAuxiliaryItemSaveReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.voucher.vo.FmsVoucherSaveReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.voucher.vo.FmsVoucherEntrySaveReqVO;
@@ -17,6 +18,7 @@ import cn.iocoder.yudao.module.fms.service.voucher.FmsVoucherService;
 import jakarta.annotation.Resource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import java.util.Map;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
@@ -262,6 +264,31 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
                     cn.iocoder.yudao.module.fms.enums.voucher.FmsVoucherStatusEnum.PENDING_REVIEW.getStatus(), userId);
         }
         voucherService.deleteVoucherList(accountSetId, List.of(voucherId), userId);
+    }
+
+    @Override
+    public <K> void allocateAdjustment(Map<K, BigDecimal> amounts, BigDecimal adjustment) {
+        if (adjustment == null || adjustment.signum() == 0 || amounts.isEmpty()) {
+            return;
+        }
+        List<K> keys = new java.util.ArrayList<>(amounts.keySet());
+        BigDecimal totalAmount = amounts.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (int i = 0; i < keys.size(); i++) {
+            K key = keys.get(i);
+            BigDecimal part;
+            if (i == keys.size() - 1) {
+                part = adjustment.subtract(allocated); // 最后一条用减法汇平尾差
+            } else if (totalAmount.signum() == 0) {
+                part = adjustment.divide(BigDecimal.valueOf(keys.size()), 2, java.math.RoundingMode.HALF_UP); // 兜底：平均分摊
+                allocated = allocated.add(part);
+            } else {
+                BigDecimal ratio = amounts.get(key).divide(totalAmount, 10, java.math.RoundingMode.HALF_UP);
+                part = adjustment.multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
+                allocated = allocated.add(part);
+            }
+            amounts.merge(key, part, BigDecimal::add);
+        }
     }
 
 }

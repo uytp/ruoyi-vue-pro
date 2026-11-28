@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.erp.service.finance.integration;
 
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
+import java.util.Map;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -130,6 +131,18 @@ public interface ErpFmsIntegrationService {
      * @param userId 操作人用户编号
      */
     void validateAndCleanupVoucherBeforeUnapprove(Long accountSetId, Long voucherId, Long userId);
+
+    /**
+     * 将优惠/其他金额之类的"调整净额"，按 amounts 里各条目原金额占比分摊进去（原地修改 amounts 的值）。
+     * 最后一条用减法得出尾差，保证分摊后合计与 adjustment 分毫不差，从而保证整张凭证借贷平衡。
+     * 若所有条目金额均为 0（理论上不会出现，仅兜底），改为平均分摊。
+     * 分摊后某个条目金额可能变为负数（调整金额过大时），调用方据此决定改记对方方向（如原本记借方，负数时改记贷方，金额取绝对值）。
+     *
+     * @param amounts 待分摊的原始金额表（key 由调用方自定义，如"科目+产品"组合），会被原地修改
+     * @param adjustment 调整净额，正数表示增加，负数表示冲减
+     * @param <K> key 类型
+     */
+    <K> void allocateAdjustment(Map<K, BigDecimal> amounts, BigDecimal adjustment);
 
     /**
      * 凭证分录业务对象，供 ERP 各单据组装分录时使用，避免直接依赖 FMS 的 Request VO

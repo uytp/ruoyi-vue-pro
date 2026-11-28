@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
@@ -17,9 +18,14 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
+import cn.iocoder.yudao.module.erp.service.finance.integration.ErpFmsIntegrationService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceParameterDO;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
+import cn.iocoder.yudao.module.fms.enums.config.FmsAuxiliaryTypeEnum;
+import cn.iocoder.yudao.module.fms.service.config.FmsFinanceParameterService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -36,6 +42,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 // TODO 芋艿：记录操作日志
 
@@ -68,6 +75,13 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private ErpFmsIntegrationService erpFmsIntegrationService;
+    @Resource
+    private ErpCustomerService customerService;
+    @Resource
+    private FmsFinanceParameterService financeParameterService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -175,10 +189,19 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
         if (!approve && saleOut.getReceiptPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_OUT_PROCESS_FAIL_EXISTS_RECEIPT);
         }
+        // 1.4 反审核前校验关联的 FMS 凭证是否已过账（已过账则拒绝反审核，未过账则自动清除草稿凭证）
+        boolean shouldClearVoucherId = false;
+        if (!approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())
+                && saleOut.getFmsVoucherId() != null) {
+            erpFmsIntegrationService.validateAndCleanupVoucherBeforeUnapprove(
+                    erpFmsIntegrationService.getBusinessAccountSetId(), saleOut.getFmsVoucherId(), getLoginUserId());
+            shouldClearVoucherId = true;
+        }
 
         // 2. 更新状态
-        int updateCount = saleOutMapper.updateByIdAndStatus(id, saleOut.getStatus(),
-                new ErpSaleOutDO().setStatus(status));
+        int updateCount = shouldClearVoucherId
+                ? saleOutMapper.updateByIdAndStatusAndClearVoucherId(id, saleOut.getStatus(), status)
+                : saleOutMapper.updateByIdAndStatus(id, saleOut.getStatus(), new ErpSaleOutDO().setStatus(status));
         if (updateCount == 0) {
             throw exception(approve ? SALE_OUT_APPROVE_FAIL : SALE_OUT_PROCESS_FAIL);
         }
@@ -193,6 +216,90 @@ public class ErpSaleOutServiceImpl implements ErpSaleOutService {
                     saleOutItem.getProductId(), saleOutItem.getWarehouseId(), count,
                     bizType, saleOutItem.getOutId(), saleOutItem.getId(), saleOut.getNo()));
         });
+
+        // 4. ERP-FMS 联动：审核时自动生成凭证（全局开关开启时才执行）
+        if (approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())) {
+            Long voucherId = generateSaleOutVoucher(saleOut, saleOutItems);
+            saleOutMapper.updateById(new ErpSaleOutDO().setId(id).setFmsVoucherId(voucherId));
+        }
+    }
+
+    /**
+     * 销售出库审核通过后自动生成 FMS 记账凭证：借：应收账款（客户辅助核算） 贷：主营业务收入（按产品分类汇集）+ 销项税额
+     * 优惠金额冲减收入、其他金额计入收入（和采购入库"冲减/计入存货成本"对称，只是方向相反——这里在贷方）
+     */
+    private Long generateSaleOutVoucher(ErpSaleOutDO saleOut, List<ErpSaleOutItemDO> saleOutItems) {
+        Long accountSetId = erpFmsIntegrationService.getBusinessAccountSetId();
+        Long loginUserId = getLoginUserId();
+
+        // 1. 按"收入科目+产品"组合汇集贷方金额：产品 -> 分类 -> 收入科目（未配置则回退到财务参数里的全局默认收入科目）
+        // \u6ce8\u610f\uff1a\u6536\u5165\u79d1\u76ee\u4e0d\u6309\u4ea7\u54c1\u5206\u7c7b\u6620\u5c04\uff08\u4e0d\u590d\u7528 ErpProductCategoryDO.fmsInventorySubjectId\uff0c\u90a3\u662f\u5b58\u8d27\u8d44\u4ea7\u7c7b\u79d1\u76ee\uff0c
+        // \u4e0e\u6536\u5165\u635f\u76ca\u7c7b\u79d1\u76ee\u6027\u8d28\u4e0d\u540c\uff0c\u4e0d\u80fd\u5171\u7528\uff09\uff0c\u53ea\u7528\u8d22\u52a1\u53c2\u6570\u91cc\u7684\u5168\u5c40\u9ed8\u8ba4\u6536\u5165\u79d1\u76ee\uff0c\u672a\u914d\u7f6e\u5219\u56de\u9000 5001 \u79d1\u76ee\u7f16\u7801
+        record IncomeKey(Long subjectId, Long productId) {}
+        Map<IncomeKey, BigDecimal> incomeAmountMap = new java.util.LinkedHashMap<>();
+        Map<Long, ErpProductDO> productCache = new java.util.HashMap<>();
+        FmsFinanceParameterDO financeParameter = financeParameterService.getFinanceParameter(accountSetId);
+        Long defaultIncomeSubjectId = financeParameter == null ? null : financeParameter.getErpDefaultIncomeSubjectId();
+        if (defaultIncomeSubjectId == null) {
+            FmsSubjectDO fallback = erpFmsIntegrationService.getSubjectByCode(accountSetId, "5001", "\u4e3b\u8425\u4e1a\u52a1\u6536\u5165");
+            defaultIncomeSubjectId = fallback.getId();
+        }
+        Long incomeSubjectId = defaultIncomeSubjectId;
+        for (ErpSaleOutItemDO item : saleOutItems) {
+            ErpProductDO product = productCache.computeIfAbsent(item.getProductId(), productService::getProduct);
+            BigDecimal amount = item.getTotalPrice() == null ? BigDecimal.ZERO : item.getTotalPrice();
+            incomeAmountMap.merge(new IncomeKey(incomeSubjectId, item.getProductId()), amount, BigDecimal::add);
+        }
+
+        // 1.5 优惠金额冲减收入、其他金额计入收入：按各收入明细金额占比分摊，最后一条用减法得出尾差
+        BigDecimal discountPrice = saleOut.getDiscountPrice() == null ? BigDecimal.ZERO : saleOut.getDiscountPrice();
+        BigDecimal otherPrice = saleOut.getOtherPrice() == null ? BigDecimal.ZERO : saleOut.getOtherPrice();
+        BigDecimal incomeAdjustment = otherPrice.subtract(discountPrice); // 正数=加到收入，负数=冲减收入
+        erpFmsIntegrationService.allocateAdjustment(incomeAmountMap, incomeAdjustment);
+
+        // 2. 组装贷方分录（收入）：分摊后某条金额可能变负数（优惠过大），此时不能贷方记负数，要改记借方（金额取绝对值）
+        List<ErpFmsIntegrationService.EntryBO> entries = new java.util.ArrayList<>();
+        incomeAmountMap.forEach((key, amount) -> {
+            if (amount.signum() == 0) {
+                return;
+            }
+            ErpProductDO product = productCache.get(key.productId());
+            boolean negative = amount.signum() < 0;
+            String digest = "销售出库" + saleOut.getNo() + (product == null ? "" : "-" + product.getName())
+                    + (negative ? "-冲减" : "");
+            entries.add(negative
+                    ? ErpFmsIntegrationService.EntryBO.of(digest, key.subjectId(), amount.abs(), BigDecimal.ZERO)
+                    : ErpFmsIntegrationService.EntryBO.of(digest, key.subjectId(), BigDecimal.ZERO, amount));
+        });
+
+        // 2.5 销项税额单独成一笔贷方分录（不受优惠/其他金额影响，按发票金额确定）
+        BigDecimal totalTaxPrice = saleOut.getTotalTaxPrice() == null ? BigDecimal.ZERO : saleOut.getTotalTaxPrice();
+        if (totalTaxPrice.signum() != 0) {
+            FmsSubjectDO outputTaxSubject = erpFmsIntegrationService.getSubjectByCode(
+                    accountSetId, "22210107", "销项税额");
+            entries.add(ErpFmsIntegrationService.EntryBO.of(
+                    "销售出库" + saleOut.getNo() + "-销项税额",
+                    outputTaxSubject.getId(), BigDecimal.ZERO, totalTaxPrice));
+        }
+
+        // 3. 组装借方分录（应收账款，挂客户辅助核算）
+        FmsSubjectDO receivableSubject = erpFmsIntegrationService.getSubjectByCode(
+                accountSetId, "1122", "应收账款");
+        ErpCustomerDO customer = customerService.getCustomer(saleOut.getCustomerId());
+        Long customerAuxItemId = erpFmsIntegrationService.getOrCreateCustomerAuxiliaryItemId(
+                accountSetId, customer.getId(), customer.getName(), loginUserId);
+        Long customerAuxTypeId = erpFmsIntegrationService.getAuxiliaryTypeIdIfSubjectEnabled(
+                accountSetId, receivableSubject.getAuxiliaryTypeIds(), FmsAuxiliaryTypeEnum.CUSTOMER.getType());
+        ErpFmsIntegrationService.EntryBO debitEntry = ErpFmsIntegrationService.EntryBO.of(
+                "销售出库" + saleOut.getNo() + "-" + customer.getName(),
+                receivableSubject.getId(), saleOut.getTotalPrice(), BigDecimal.ZERO);
+        if (customerAuxTypeId != null) {
+            debitEntry.withAuxiliary(customerAuxTypeId, customerAuxItemId);
+        }
+        entries.add(debitEntry);
+
+        // 4. 生成凭证
+        return erpFmsIntegrationService.createVoucher(accountSetId, saleOut.getOutTime(), entries, loginUserId);
     }
 
     @Override

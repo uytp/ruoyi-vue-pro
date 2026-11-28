@@ -59,6 +59,16 @@ public interface ErpSaleOutMapper extends BaseMapperX<ErpSaleOutDO> {
                 .eq(ErpSaleOutDO::getId, id).eq(ErpSaleOutDO::getStatus, status));
     }
 
+    /**
+     * 更新状态，并显式清空 fms_voucher_id（MyBatis-Plus 默认不更新 null 字段，故需要 .set(..., null) 显式处理）
+     */
+    default int updateByIdAndStatusAndClearVoucherId(Long id, Integer status, Integer newStatus) {
+        return update(new LambdaUpdateWrapper<ErpSaleOutDO>()
+                .eq(ErpSaleOutDO::getId, id).eq(ErpSaleOutDO::getStatus, status)
+                .set(ErpSaleOutDO::getStatus, newStatus)
+                .set(ErpSaleOutDO::getFmsVoucherId, null));
+    }
+
     default ErpSaleOutDO selectByNo(String no) {
         return selectOne(ErpSaleOutDO::getNo, no);
     }

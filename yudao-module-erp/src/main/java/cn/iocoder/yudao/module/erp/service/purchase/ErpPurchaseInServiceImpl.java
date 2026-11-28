@@ -273,7 +273,7 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         BigDecimal discountPrice = purchaseIn.getDiscountPrice() == null ? BigDecimal.ZERO : purchaseIn.getDiscountPrice();
         BigDecimal otherPrice = purchaseIn.getOtherPrice() == null ? BigDecimal.ZERO : purchaseIn.getOtherPrice();
         BigDecimal inventoryAdjustment = otherPrice.subtract(discountPrice); // 正数=加到存货成本，负数=冲减存货成本
-        allocateInventoryAdjustment(inventoryAmountMap, inventoryAdjustment);
+        erpFmsIntegrationService.allocateAdjustment(inventoryAmountMap, inventoryAdjustment);
 
         // 2. 组装借方分录（存货）：科目若启用了"存货"辅助核算，就按产品自动同步并挂上对应辅助核算项目
         // 分摊优惠/其他金额后，某个存货明细金额可能变为负数（优惠过大时），此时不能把借方记负数，要改记贷方（金额取绝对值）
@@ -313,37 +313,6 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
 
         // 4. 生成凭证
         return erpFmsIntegrationService.createVoucher(accountSetId, purchaseIn.getInTime(), entries, loginUserId);
-    }
-
-    /**
-     * 将优惠/其他金额的调整净额，按各存货明细原金额占比分摊进 inventoryAmountMap（原地修改）。
-     * 最后一条用减法得出尾差，避免四舍五入导致分摊总额与调整额分毫不差。
-     * 若所有存货明细金额均为 0（理论上不会出现，仅兜底），改为平均分摊。
-     */
-    private void allocateInventoryAdjustment(Map<?, BigDecimal> inventoryAmountMap, BigDecimal adjustment) {
-        if (adjustment.signum() == 0 || inventoryAmountMap.isEmpty()) {
-            return;
-        }
-        @SuppressWarnings({"unchecked", "rawtypes"})
-        Map<Object, BigDecimal> map = (Map<Object, BigDecimal>) (Map) inventoryAmountMap;
-        List<Object> keys = new java.util.ArrayList<>(map.keySet());
-        BigDecimal totalAmount = map.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal allocated = BigDecimal.ZERO;
-        for (int i = 0; i < keys.size(); i++) {
-            Object key = keys.get(i);
-            BigDecimal part;
-            if (i == keys.size() - 1) {
-                part = adjustment.subtract(allocated); // 最后一条用减法汇平尾差
-            } else if (totalAmount.signum() == 0) {
-                part = adjustment.divide(BigDecimal.valueOf(keys.size()), 2, java.math.RoundingMode.HALF_UP); // 兜底：平均分摊
-                allocated = allocated.add(part);
-            } else {
-                BigDecimal ratio = map.get(key).divide(totalAmount, 10, java.math.RoundingMode.HALF_UP);
-                part = adjustment.multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
-                allocated = allocated.add(part);
-            }
-            map.merge(key, part, BigDecimal::add);
-        }
     }
 
     /**

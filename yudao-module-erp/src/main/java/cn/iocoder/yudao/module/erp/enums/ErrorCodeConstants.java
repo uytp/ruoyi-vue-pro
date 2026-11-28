@@ -179,5 +179,11 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
             "该单据已生成的财务凭证已经过账，请先到 FMS 凭证管理里反过账或红字冲销后再反审核");
     ErrorCode ERP_FMS_INVENTORY_SUBJECT_MISSING = new ErrorCode(1_030_700_001,
             "没有找到可用的存货科目：产品分类未配置，且财务参数里也没有设置全局默认存货科目");
+    ErrorCode ERP_FMS_INCOME_SUBJECT_MISSING = new ErrorCode(1_030_700_002,
+            "没有找到可用的主营业务收入科目，且财务参数里也没有设置全局默认收入科目");
+    ErrorCode ERP_FMS_CASH_DISCOUNT_SUBJECT_MISSING = new ErrorCode(1_030_700_003,
+            "当前单据存在优惠金额，但财务参数里没有配置现金折扣默认科目，请先到 FMS 财务参数里配置");
+    ErrorCode ERP_FMS_ACCOUNT_SUBJECT_MISSING = new ErrorCode(1_030_700_004,
+            "结算账户未绑定对应的 FMS 银行存款/现金科目，请先到 ERP 结算账户管理里配置");
 
 }

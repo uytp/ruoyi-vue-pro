@@ -12,14 +12,21 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinancePaymentDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpFinancePaymentItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.finance.ErpAccountDO;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinancePaymentItemMapper;
 import cn.iocoder.yudao.module.erp.dal.mysql.finance.ErpFinancePaymentMapper;
 import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.common.ErpBizTypeEnum;
+import cn.iocoder.yudao.module.erp.service.finance.integration.ErpFmsIntegrationService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseInService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpPurchaseReturnService;
 import cn.iocoder.yudao.module.erp.service.purchase.ErpSupplierService;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceParameterDO;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
+import cn.iocoder.yudao.module.fms.enums.config.FmsAuxiliaryTypeEnum;
+import cn.iocoder.yudao.module.fms.service.config.FmsFinanceParameterService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -34,6 +41,7 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 // TODO 芋艿：记录操作日志
 
@@ -65,6 +73,11 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private ErpFmsIntegrationService erpFmsIntegrationService;
+    @Resource
+    private FmsFinanceParameterService financeParameterService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -147,13 +160,90 @@ public class ErpFinancePaymentServiceImpl implements ErpFinancePaymentService {
         if (payment.getStatus().equals(status)) {
             throw exception(approve ? FINANCE_PAYMENT_APPROVE_FAIL : FINANCE_PAYMENT_PROCESS_FAIL);
         }
+        // 1.3 反审核前校验关联的 FMS 凭证是否已过账（已过账则拒绝反审核，未过账则自动清除草稿凭证）
+        boolean shouldClearVoucherId = false;
+        if (!approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())
+                && payment.getFmsVoucherId() != null) {
+            erpFmsIntegrationService.validateAndCleanupVoucherBeforeUnapprove(
+                    erpFmsIntegrationService.getBusinessAccountSetId(), payment.getFmsVoucherId(), getLoginUserId());
+            shouldClearVoucherId = true;
+        }
 
         // 2. 更新状态
-        int updateCount = financePaymentMapper.updateByIdAndStatus(id, payment.getStatus(),
-                new ErpFinancePaymentDO().setStatus(status));
+        int updateCount = shouldClearVoucherId
+                ? financePaymentMapper.updateByIdAndStatusAndClearVoucherId(id, payment.getStatus(), status)
+                : financePaymentMapper.updateByIdAndStatus(id, payment.getStatus(), new ErpFinancePaymentDO().setStatus(status));
         if (updateCount == 0) {
             throw exception(approve ? FINANCE_PAYMENT_APPROVE_FAIL : FINANCE_PAYMENT_PROCESS_FAIL);
         }
+
+        // 3. ERP-FMS 联动：审核时自动生成凭证（全局开关开启时才执行）
+        if (approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())) {
+            List<ErpFinancePaymentItemDO> paymentItems = financePaymentItemMapper.selectListByPaymentId(id);
+            Long voucherId = generateFinancePaymentVoucher(payment, paymentItems);
+            financePaymentMapper.updateById(new ErpFinancePaymentDO().setId(id).setFmsVoucherId(voucherId));
+        }
+    }
+
+    /**
+     * 付款单审核通过后自动生成 FMS 记账凭证：
+     * 借：应付账款（供应商辅助核算，按业务单据项逐条生成分录，不合并，方便按分录核销和 ERP 单据对应）
+     * 借：财务费用（现金折扣，若 discountPrice 不为 0）
+     * 贷：银行存款/现金（按结算账户绑定的 FMS 科目，金额为实付金额）
+     */
+    private Long generateFinancePaymentVoucher(ErpFinancePaymentDO payment, List<ErpFinancePaymentItemDO> paymentItems) {
+        Long accountSetId = erpFmsIntegrationService.getBusinessAccountSetId();
+        Long loginUserId = getLoginUserId();
+
+        // 1. 应付账款科目 + 供应商辅助核算
+        FmsSubjectDO payableSubject = erpFmsIntegrationService.getSubjectByCode(accountSetId, "2202", "应付账款");
+        ErpSupplierDO supplier = supplierService.getSupplier(payment.getSupplierId());
+        Long supplierAuxItemId = erpFmsIntegrationService.getOrCreateSupplierAuxiliaryItemId(
+                accountSetId, supplier.getId(), supplier.getName(), loginUserId);
+        Long supplierAuxTypeId = erpFmsIntegrationService.getAuxiliaryTypeIdIfSubjectEnabled(
+                accountSetId, payableSubject.getAuxiliaryTypeIds(), FmsAuxiliaryTypeEnum.SUPPLIER.getType());
+
+        // 2. 按业务单据项逐条生成借方分录（不合并）
+        List<ErpFmsIntegrationService.EntryBO> entries = new java.util.ArrayList<>();
+        for (ErpFinancePaymentItemDO item : paymentItems) {
+            BigDecimal amount = item.getPaymentPrice() == null ? BigDecimal.ZERO : item.getPaymentPrice();
+            if (amount.signum() == 0) {
+                continue;
+            }
+            String digest = "付款单" + payment.getNo() + "-" + item.getBizNo();
+            ErpFmsIntegrationService.EntryBO entry = ErpFmsIntegrationService.EntryBO.of(
+                    digest, payableSubject.getId(), amount, BigDecimal.ZERO);
+            if (supplierAuxTypeId != null) {
+                entry.withAuxiliary(supplierAuxTypeId, supplierAuxItemId);
+            }
+            entries.add(entry);
+        }
+
+        // 3. 现金折扣（提前付款优惠）单独一笔借方分录，挂财务参数里配置的现金折扣科目
+        BigDecimal discountPrice = payment.getDiscountPrice() == null ? BigDecimal.ZERO : payment.getDiscountPrice();
+        if (discountPrice.signum() != 0) {
+            FmsFinanceParameterDO financeParameter = financeParameterService.getFinanceParameter(accountSetId);
+            Long cashDiscountSubjectId = financeParameter == null ? null : financeParameter.getErpDefaultCashDiscountSubjectId();
+            if (cashDiscountSubjectId == null) {
+                throw exception(ERP_FMS_CASH_DISCOUNT_SUBJECT_MISSING);
+            }
+            // 注意方向：获得现金折扣对我方是收益（少付了钱），要贷记财务费用（冲减费用），不是借记
+            entries.add(ErpFmsIntegrationService.EntryBO.of(
+                    "付款单" + payment.getNo() + "-现金折扣",
+                    cashDiscountSubjectId, BigDecimal.ZERO, discountPrice));
+        }
+
+        // 4. 贷方：银行存款/现金（结算账户绑定的 FMS 科目）
+        ErpAccountDO account = accountService.getAccount(payment.getAccountId());
+        if (account == null || account.getFmsSubjectId() == null) {
+            throw exception(ERP_FMS_ACCOUNT_SUBJECT_MISSING);
+        }
+        entries.add(ErpFmsIntegrationService.EntryBO.of(
+                "付款单" + payment.getNo() + "-" + account.getName(),
+                account.getFmsSubjectId(), BigDecimal.ZERO, payment.getPaymentPrice()));
+
+        // 5. 生成凭证
+        return erpFmsIntegrationService.createVoucher(accountSetId, payment.getPaymentTime(), entries, loginUserId);
     }
 
     private List<ErpFinancePaymentItemDO> validateFinancePaymentItems(
