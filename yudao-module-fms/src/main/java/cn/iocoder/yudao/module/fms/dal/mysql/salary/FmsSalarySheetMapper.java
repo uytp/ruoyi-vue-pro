@@ -35,7 +35,7 @@ public interface FmsSalarySheetMapper extends BaseMapperX<FmsSalarySheetDO> {
             String beforePeriod) {
         return selectList(new LambdaQueryWrapperX<FmsSalarySheetDO>()
                 .eq(FmsSalarySheetDO::getAccountSetId, accountSetId)
-                .likeLeft(FmsSalarySheetDO::getPeriod, year)
+                .likeRight(FmsSalarySheetDO::getPeriod, year)
                 .lt(FmsSalarySheetDO::getPeriod, beforePeriod)
                 .orderByAsc(FmsSalarySheetDO::getPeriod));
     }
