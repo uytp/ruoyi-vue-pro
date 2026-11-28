@@ -568,11 +568,13 @@ public class FmsSalaryServiceImpl implements FmsSalaryService {
             if (payable.signum() == 0) {
                 continue;
             }
+            boolean payableNeedsEmployeeAux = payableSubject.getAuxiliaryTypeIds() != null
+                    && employeeAuxTypeId != null && payableSubject.getAuxiliaryTypeIds().contains(employeeAuxTypeId);
             FmsSalaryEmployeeDO employee = employeeMap.get(sheetItem.getEmployeeId());
             FmsAuxiliaryItemDO auxiliaryItem = employee == null ? null : auxiliaryItemMap.get(employee.getAuxiliaryItemId());
             FmsVoucherEntrySaveReqVO creditEntry = entry("计提" + period + "工资-"
                     + (auxiliaryItem == null ? "" : auxiliaryItem.getName()), payableSubject.getId(), ZERO, payable);
-            if (employeeAuxTypeId != null && auxiliaryItem != null) {
+            if (payableNeedsEmployeeAux && auxiliaryItem != null) {
                 FmsVoucherEntrySaveReqVO.AuxiliaryItem aux = new FmsVoucherEntrySaveReqVO.AuxiliaryItem();
                 aux.setTypeId(employeeAuxTypeId);
                 aux.setItemId(auxiliaryItem.getId());
