@@ -304,4 +304,27 @@ public interface ErrorCodeConstants {
     ErrorCode TAX_PERIOD_BEFORE_START = new ErrorCode(1_052_113_015, "{} 早于开始月份 {}，请先到“税务参数”里调整开始月份");
     ErrorCode TAX_PERIOD_TOO_FAR = new ErrorCode(1_052_113_016, "开始月份到 {} 超过 120 个月，请把税务参数里的开始月份调近一点");
 
+    // ========== 工资 1-052-114-000 ==========
+    ErrorCode SALARY_ITEM_CODE_DUPLICATE = new ErrorCode(1_052_114_000, "工资项目编码 {} 已存在");
+    ErrorCode SALARY_ITEM_NOT_EXISTS = new ErrorCode(1_052_114_001, "工资项目不存在");
+    ErrorCode SALARY_ITEM_SYSTEM_READONLY = new ErrorCode(1_052_114_002, "系统计算项目（如五险一金、个税）不支持手工录入取值方式");
+    ErrorCode SALARY_EMPLOYEE_DUPLICATE = new ErrorCode(1_052_114_003, "该辅助核算职员已经建立过薪酬档案，不能重复添加");
+    ErrorCode SALARY_EMPLOYEE_NOT_EXISTS = new ErrorCode(1_052_114_004, "员工薪酬档案不存在");
+    ErrorCode SALARY_EMPLOYEE_AUX_TYPE_INVALID = new ErrorCode(1_052_114_005, "只能选择辅助核算类别为“职员”的辅助项作为员工");
+    ErrorCode SALARY_EMPLOYEE_RATE_INVALID = new ErrorCode(1_052_114_006, "社保、公积金的缴费比例必须在 0 到 100 之间");
+    ErrorCode SALARY_DEDUCTION_NOT_EXISTS = new ErrorCode(1_052_114_007, "专项附加扣除记录不存在");
+    ErrorCode SALARY_DEDUCTION_PERIOD_INVALID = new ErrorCode(1_052_114_008, "生效月份格式应为 yyyy-MM，且结束月份不能早于起始月份");
+    ErrorCode SALARY_DEDUCTION_AMOUNT_INVALID = new ErrorCode(1_052_114_009, "专项附加扣除金额不能为负数");
+    ErrorCode SALARY_SHEET_PERIOD_INVALID = new ErrorCode(1_052_114_010, "所属月份格式不正确，应为 yyyy-MM");
+    ErrorCode SALARY_SHEET_EXISTS = new ErrorCode(1_052_114_011, "{} 的工资表已经存在，不能重复核算，请先撤销或直接修改");
+    ErrorCode SALARY_SHEET_NOT_EXISTS = new ErrorCode(1_052_114_012, "工资表不存在");
+    ErrorCode SALARY_SHEET_NO_EMPLOYEE = new ErrorCode(1_052_114_013, "当前没有在职员工，请先在“员工薪酬档案”里添加");
+    ErrorCode SALARY_SHEET_VOUCHER_GENERATED = new ErrorCode(1_052_114_014, "{} 的工资凭证已经生成，请先撤销再重新核算或生成");
+    ErrorCode SALARY_SHEET_VOUCHER_NOT_GENERATED = new ErrorCode(1_052_114_015, "{} 还没有生成工资凭证");
+    ErrorCode SALARY_SHEET_NOT_CALCULATED = new ErrorCode(1_052_114_016, "{} 还没有核算工资，请先核算");
+    ErrorCode SALARY_SHEET_ALREADY_PAID = new ErrorCode(1_052_114_017, "{} 的工资已经发放过了，不能重复发放");
+    ErrorCode SALARY_SHEET_NOT_GENERATED_FOR_PAY = new ErrorCode(1_052_114_018, "{} 还没有生成工资凭证，不能发放工资");
+    ErrorCode SALARY_EXPENSE_SUBJECT_MISSING = new ErrorCode(1_052_114_019, "工资项目【{}】没有配置对应的会计科目，请先在工资项目设置里补充");
+    ErrorCode SALARY_PAYABLE_SUBJECT_MISSING = new ErrorCode(1_052_114_020, "没有找到“应付职工薪酬”科目（编码 2211），请先在科目设置里添加");
+
 }
