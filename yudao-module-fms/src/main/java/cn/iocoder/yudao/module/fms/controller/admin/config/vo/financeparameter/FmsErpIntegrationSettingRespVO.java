@@ -25,4 +25,7 @@ public class FmsErpIntegrationSettingRespVO {
     @Schema(description = "现金折扣默认科目编号；付款单/收款单存在优惠金额时使用", example = "111")
     private Long erpDefaultCashDiscountSubjectId;
 
+    @Schema(description = "默认主营业务成本科目编号；存货成本结转时使用", example = "79")
+    private Long erpDefaultCostSubjectId;
+
 }

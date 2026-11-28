@@ -55,6 +55,17 @@ public interface ErpPurchaseInMapper extends BaseMapperX<ErpPurchaseInDO> {
         return selectJoinPage(reqVO, ErpPurchaseInDO.class, query);
     }
 
+    /**
+     * 查询某账套下指定状态、入库时间落在 [startTime, endTime) 区间的入库单列表（成本结转用）
+     */
+    default List<ErpPurchaseInDO> selectListByStatusAndInTimeBetween(
+            Integer status, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) {
+        return selectList(new LambdaQueryWrapper<ErpPurchaseInDO>()
+                .eq(ErpPurchaseInDO::getStatus, status)
+                .ge(ErpPurchaseInDO::getInTime, startTime)
+                .lt(ErpPurchaseInDO::getInTime, endTime));
+    }
+
     default int updateByIdAndStatus(Long id, Integer status, ErpPurchaseInDO updateObj) {
         return update(updateObj, new LambdaUpdateWrapper<ErpPurchaseInDO>()
                 .eq(ErpPurchaseInDO::getId, id).eq(ErpPurchaseInDO::getStatus, status));

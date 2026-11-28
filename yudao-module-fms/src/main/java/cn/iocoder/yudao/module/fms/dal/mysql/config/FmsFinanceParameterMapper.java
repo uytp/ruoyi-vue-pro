@@ -36,14 +36,15 @@ public interface FmsFinanceParameterMapper extends BaseMapperX<FmsFinanceParamet
      */
     default void updateErpIntegrationSetting(Long id, Boolean erpAutoVoucherEnabled,
             Long defaultBusinessAccountSetId, Long erpDefaultInventorySubjectId,
-            Long erpDefaultIncomeSubjectId, Long erpDefaultCashDiscountSubjectId) {
+            Long erpDefaultIncomeSubjectId, Long erpDefaultCashDiscountSubjectId, Long erpDefaultCostSubjectId) {
         update(new LambdaUpdateWrapper<FmsFinanceParameterDO>()
                 .eq(FmsFinanceParameterDO::getId, id)
                 .set(FmsFinanceParameterDO::getErpAutoVoucherEnabled, erpAutoVoucherEnabled)
                 .set(FmsFinanceParameterDO::getDefaultBusinessAccountSetId, defaultBusinessAccountSetId)
                 .set(FmsFinanceParameterDO::getErpDefaultInventorySubjectId, erpDefaultInventorySubjectId)
                 .set(FmsFinanceParameterDO::getErpDefaultIncomeSubjectId, erpDefaultIncomeSubjectId)
-                .set(FmsFinanceParameterDO::getErpDefaultCashDiscountSubjectId, erpDefaultCashDiscountSubjectId));
+                .set(FmsFinanceParameterDO::getErpDefaultCashDiscountSubjectId, erpDefaultCashDiscountSubjectId)
+                .set(FmsFinanceParameterDO::getErpDefaultCostSubjectId, erpDefaultCostSubjectId));
     }
 
 }

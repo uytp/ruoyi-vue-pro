@@ -185,5 +185,11 @@ ErrorCode PURCHASE_ORDER_ITEM_RETURN_FAIL_IN_EXCEED = new ErrorCode(1_030_101_00
             "当前单据存在优惠金额，但财务参数里没有配置现金折扣默认科目，请先到 FMS 财务参数里配置");
     ErrorCode ERP_FMS_ACCOUNT_SUBJECT_MISSING = new ErrorCode(1_030_700_004,
             "结算账户未绑定对应的 FMS 银行存款/现金科目，请先到 ERP 结算账户管理里配置");
+    ErrorCode ERP_FMS_COST_SUBJECT_MISSING = new ErrorCode(1_030_700_005,
+            "没有找到可用的主营业务成本科目，且财务参数里也没有设置全局默认成本科目");
+    ErrorCode ERP_FMS_COST_ALREADY_GENERATED = new ErrorCode(1_030_700_006,
+            "该会计期间的存货成本已经结转过，请先反结转后再重新结转");
+    ErrorCode ERP_FMS_COST_NOT_GENERATED = new ErrorCode(1_030_700_007,
+            "该会计期间还没有结转存货成本，无需反结转");
 
 }

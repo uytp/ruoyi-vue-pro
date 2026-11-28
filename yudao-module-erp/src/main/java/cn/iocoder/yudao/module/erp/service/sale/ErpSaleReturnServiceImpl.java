@@ -8,6 +8,7 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.returns.ErpSaleReturnPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.returns.ErpSaleReturnSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpCustomerDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOrderDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnItemDO;
@@ -17,9 +18,14 @@ import cn.iocoder.yudao.module.erp.dal.redis.no.ErpNoRedisDAO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
 import cn.iocoder.yudao.module.erp.enums.stock.ErpStockRecordBizTypeEnum;
 import cn.iocoder.yudao.module.erp.service.finance.ErpAccountService;
+import cn.iocoder.yudao.module.erp.service.finance.integration.ErpFmsIntegrationService;
 import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.erp.service.stock.ErpStockRecordService;
 import cn.iocoder.yudao.module.erp.service.stock.bo.ErpStockRecordCreateReqBO;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceParameterDO;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
+import cn.iocoder.yudao.module.fms.enums.config.FmsAuxiliaryTypeEnum;
+import cn.iocoder.yudao.module.fms.service.config.FmsFinanceParameterService;
 import cn.iocoder.yudao.module.system.api.user.AdminUserApi;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
@@ -36,6 +42,7 @@ import java.util.Map;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.*;
 import static cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.*;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 // TODO 芋艿：记录操作日志
 
@@ -68,6 +75,13 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private ErpFmsIntegrationService erpFmsIntegrationService;
+    @Resource
+    private ErpCustomerService customerService;
+    @Resource
+    private FmsFinanceParameterService financeParameterService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -175,10 +189,19 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
         if (!approve && saleReturn.getRefundPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(SALE_RETURN_PROCESS_FAIL_EXISTS_REFUND);
         }
+        // 1.4 反审核前校验关联的 FMS 凭证是否已过账（已过账则拒绝反审核，未过账则自动清除草稿凭证）
+        boolean shouldClearVoucherId = false;
+        if (!approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())
+                && saleReturn.getFmsVoucherId() != null) {
+            erpFmsIntegrationService.validateAndCleanupVoucherBeforeUnapprove(
+                    erpFmsIntegrationService.getBusinessAccountSetId(), saleReturn.getFmsVoucherId(), getLoginUserId());
+            shouldClearVoucherId = true;
+        }
 
         // 2. 更新状态
-        int updateCount = saleReturnMapper.updateByIdAndStatus(id, saleReturn.getStatus(),
-                new ErpSaleReturnDO().setStatus(status));
+        int updateCount = shouldClearVoucherId
+                ? saleReturnMapper.updateByIdAndStatusAndClearVoucherId(id, saleReturn.getStatus(), status)
+                : saleReturnMapper.updateByIdAndStatus(id, saleReturn.getStatus(), new ErpSaleReturnDO().setStatus(status));
         if (updateCount == 0) {
             throw exception(approve ? SALE_RETURN_APPROVE_FAIL : SALE_RETURN_PROCESS_FAIL);
         }
@@ -193,6 +216,89 @@ public class ErpSaleReturnServiceImpl implements ErpSaleReturnService {
                     saleReturnItem.getProductId(), saleReturnItem.getWarehouseId(), count,
                     bizType, saleReturnItem.getReturnId(), saleReturnItem.getId(), saleReturn.getNo()));
         });
+
+        // 4. ERP-FMS 联动：审核时自动生成红字冲销凭证（全局开关开启时才执行）
+        if (approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())) {
+            Long voucherId = generateSaleReturnVoucher(saleReturn, saleReturnItems);
+            saleReturnMapper.updateById(new ErpSaleReturnDO().setId(id).setFmsVoucherId(voucherId));
+        }
+    }
+
+    /**
+     * 销售退货审核通过后自动生成 FMS 红字冲销凭证：方向与销售出库完全相同（借应收账款，贷收入+贷销项税额），
+     * 只是金额全部取负——红字冲销标准做法：方向不变、数值为负。
+     */
+    private Long generateSaleReturnVoucher(ErpSaleReturnDO saleReturn, List<ErpSaleReturnItemDO> saleReturnItems) {
+        Long accountSetId = erpFmsIntegrationService.getBusinessAccountSetId();
+        Long loginUserId = getLoginUserId();
+
+        // 1. 收入科目：只用财务参数里的全局默认收入科目（和销售出库口径一致，不按产品分类映射）
+        record IncomeKey(Long subjectId, Long productId) {}
+        Map<IncomeKey, BigDecimal> incomeAmountMap = new java.util.LinkedHashMap<>();
+        Map<Long, ErpProductDO> productCache = new java.util.HashMap<>();
+        FmsFinanceParameterDO financeParameter = financeParameterService.getFinanceParameter(accountSetId);
+        Long defaultIncomeSubjectId = financeParameter == null ? null : financeParameter.getErpDefaultIncomeSubjectId();
+        if (defaultIncomeSubjectId == null) {
+            FmsSubjectDO fallback = erpFmsIntegrationService.getSubjectByCode(accountSetId, "5001", "主营业务收入");
+            defaultIncomeSubjectId = fallback.getId();
+        }
+        Long incomeSubjectId = defaultIncomeSubjectId;
+        for (ErpSaleReturnItemDO item : saleReturnItems) {
+            ErpProductDO product = productCache.computeIfAbsent(item.getProductId(), productService::getProduct);
+            BigDecimal amount = item.getTotalPrice() == null ? BigDecimal.ZERO : item.getTotalPrice();
+            incomeAmountMap.merge(new IncomeKey(incomeSubjectId, item.getProductId()), amount, BigDecimal::add);
+        }
+
+        // 1.5 优惠/其他金额分摊（和销售出库对称的处理，红字场景下调整额同样参与分摊）
+        BigDecimal discountPrice = saleReturn.getDiscountPrice() == null ? BigDecimal.ZERO : saleReturn.getDiscountPrice();
+        BigDecimal otherPrice = saleReturn.getOtherPrice() == null ? BigDecimal.ZERO : saleReturn.getOtherPrice();
+        BigDecimal incomeAdjustment = otherPrice.subtract(discountPrice);
+        erpFmsIntegrationService.allocateAdjustment(incomeAmountMap, incomeAdjustment);
+
+        // 2. 组装贷方分录（收入，红字取负）：正常销售出库贷方记正数收入，红字冲销整体取负，
+        // 若分摊后金额为负数（优惠过大导致原amount为负），redAmount 取负后变正数，要改记借方（正数）
+        List<ErpFmsIntegrationService.EntryBO> entries = new java.util.ArrayList<>();
+        incomeAmountMap.forEach((key, amount) -> {
+            BigDecimal redAmount = amount.negate();
+            if (redAmount.signum() == 0) {
+                return;
+            }
+            ErpProductDO product = productCache.get(key.productId());
+            boolean negative = redAmount.signum() < 0; // true = 正常红字冲销场景（贷方记负数）；false = amount本身为负，改记借方正数
+            String digest = "销售退货" + saleReturn.getNo() + (product == null ? "" : "-" + product.getName()) + "-红字冲销";
+            entries.add(negative
+                    ? ErpFmsIntegrationService.EntryBO.of(digest, key.subjectId(), BigDecimal.ZERO, redAmount)
+                    : ErpFmsIntegrationService.EntryBO.of(digest, key.subjectId(), redAmount.negate(), BigDecimal.ZERO));
+        });
+
+        // 2.5 销项税额红字冲销（贷方记负）
+        BigDecimal totalTaxPrice = saleReturn.getTotalTaxPrice() == null ? BigDecimal.ZERO : saleReturn.getTotalTaxPrice();
+        if (totalTaxPrice.signum() != 0) {
+            FmsSubjectDO outputTaxSubject = erpFmsIntegrationService.getSubjectByCode(
+                    accountSetId, "22210107", "销项税额");
+            entries.add(ErpFmsIntegrationService.EntryBO.of(
+                    "销售退货" + saleReturn.getNo() + "-销项税额-红字冲销",
+                    outputTaxSubject.getId(), BigDecimal.ZERO, totalTaxPrice.negate()));
+        }
+
+        // 3. 组装借方分录（应收账款，红字取负，挂客户辅助核算）
+        FmsSubjectDO receivableSubject = erpFmsIntegrationService.getSubjectByCode(
+                accountSetId, "1122", "应收账款");
+        ErpCustomerDO customer = customerService.getCustomer(saleReturn.getCustomerId());
+        Long customerAuxItemId = erpFmsIntegrationService.getOrCreateCustomerAuxiliaryItemId(
+                accountSetId, customer.getId(), customer.getName(), loginUserId);
+        Long customerAuxTypeId = erpFmsIntegrationService.getAuxiliaryTypeIdIfSubjectEnabled(
+                accountSetId, receivableSubject.getAuxiliaryTypeIds(), FmsAuxiliaryTypeEnum.CUSTOMER.getType());
+        ErpFmsIntegrationService.EntryBO debitEntry = ErpFmsIntegrationService.EntryBO.of(
+                "销售退货" + saleReturn.getNo() + "-" + customer.getName() + "-红字冲销",
+                receivableSubject.getId(), saleReturn.getTotalPrice().negate(), BigDecimal.ZERO);
+        if (customerAuxTypeId != null) {
+            debitEntry.withAuxiliary(customerAuxTypeId, customerAuxItemId);
+        }
+        entries.add(debitEntry);
+
+        // 4. 生成凭证
+        return erpFmsIntegrationService.createVoucher(accountSetId, saleReturn.getReturnTime(), entries, loginUserId);
     }
 
     @Override

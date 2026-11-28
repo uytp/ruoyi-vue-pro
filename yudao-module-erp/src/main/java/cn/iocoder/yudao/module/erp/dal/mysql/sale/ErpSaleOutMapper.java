@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.erp.controller.admin.sale.vo.out.ErpSaleOutPageRe
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutItemDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -75,6 +76,17 @@ public interface ErpSaleOutMapper extends BaseMapperX<ErpSaleOutDO> {
 
     default List<ErpSaleOutDO> selectListByOrderId(Long orderId) {
         return selectList(ErpSaleOutDO::getOrderId, orderId);
+    }
+
+    /**
+     * 查询某账套下指定状态、出库时间落在 [startTime, endTime) 区间的出库单列表（成本结转用）
+     */
+    default List<ErpSaleOutDO> selectListByStatusAndOutTimeBetween(
+            Integer status, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) {
+        return selectList(new LambdaQueryWrapper<ErpSaleOutDO>()
+                .eq(ErpSaleOutDO::getStatus, status)
+                .ge(ErpSaleOutDO::getOutTime, startTime)
+                .lt(ErpSaleOutDO::getOutTime, endTime));
     }
 
 }

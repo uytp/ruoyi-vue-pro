@@ -124,12 +124,13 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
         validateSubjectBelongsToAccountSet(updateReqVO.getAccountSetId(), updateReqVO.getErpDefaultInventorySubjectId(), "默认存货科目");
         validateSubjectBelongsToAccountSet(updateReqVO.getAccountSetId(), updateReqVO.getErpDefaultIncomeSubjectId(), "默认收入科目");
         validateSubjectBelongsToAccountSet(updateReqVO.getAccountSetId(), updateReqVO.getErpDefaultCashDiscountSubjectId(), "现金折扣科目");
+        validateSubjectBelongsToAccountSet(updateReqVO.getAccountSetId(), updateReqVO.getErpDefaultCostSubjectId(), "默认主营业务成本科目");
 
-        // 3. 更新（5个字段均可能传 null 表示清空，必须用显式 .set(...) 的 Mapper 方法，不能用 updateById）
+        // 3. 更新（6个字段均可能传 null 表示清空，必须用显式 .set(...) 的 Mapper 方法，不能用 updateById）
         financeParameterMapper.updateErpIntegrationSetting(financeParameter.getId(),
                 updateReqVO.getErpAutoVoucherEnabled(), updateReqVO.getDefaultBusinessAccountSetId(),
                 updateReqVO.getErpDefaultInventorySubjectId(), updateReqVO.getErpDefaultIncomeSubjectId(),
-                updateReqVO.getErpDefaultCashDiscountSubjectId());
+                updateReqVO.getErpDefaultCashDiscountSubjectId(), updateReqVO.getErpDefaultCostSubjectId());
     }
 
     /**

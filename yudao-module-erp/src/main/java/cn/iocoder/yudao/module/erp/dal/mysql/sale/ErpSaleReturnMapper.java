@@ -9,6 +9,7 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleOutDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.sale.ErpSaleReturnItemDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -60,12 +61,33 @@ public interface ErpSaleReturnMapper extends BaseMapperX<ErpSaleReturnDO> {
                 .eq(ErpSaleReturnDO::getId, id).eq(ErpSaleReturnDO::getStatus, status));
     }
 
+    /**
+     * 更新状态，并显式清空 fms_voucher_id（MyBatis-Plus 默认不更新 null 字段，故需要 .set(..., null) 显式处理）
+     */
+    default int updateByIdAndStatusAndClearVoucherId(Long id, Integer status, Integer newStatus) {
+        return update(new LambdaUpdateWrapper<ErpSaleReturnDO>()
+                .eq(ErpSaleReturnDO::getId, id).eq(ErpSaleReturnDO::getStatus, status)
+                .set(ErpSaleReturnDO::getStatus, newStatus)
+                .set(ErpSaleReturnDO::getFmsVoucherId, null));
+    }
+
     default ErpSaleReturnDO selectByNo(String no) {
         return selectOne(ErpSaleReturnDO::getNo, no);
     }
 
     default List<ErpSaleReturnDO> selectListByOrderId(Long orderId) {
         return selectList(ErpSaleReturnDO::getOrderId, orderId);
+    }
+
+    /**
+     * 查询某账套下指定状态、退货时间落在 [startTime, endTime) 区间的退货单列表（成本结转用）
+     */
+    default List<ErpSaleReturnDO> selectListByStatusAndReturnTimeBetween(
+            Integer status, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) {
+        return selectList(new LambdaQueryWrapper<ErpSaleReturnDO>()
+                .eq(ErpSaleReturnDO::getStatus, status)
+                .ge(ErpSaleReturnDO::getReturnTime, startTime)
+                .lt(ErpSaleReturnDO::getReturnTime, endTime));
     }
 
 }

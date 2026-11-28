@@ -8,6 +8,7 @@ import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseReturnItemDO;
 import cn.iocoder.yudao.module.erp.enums.ErpAuditStatus;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -59,12 +60,33 @@ public interface ErpPurchaseReturnMapper extends BaseMapperX<ErpPurchaseReturnDO
                 .eq(ErpPurchaseReturnDO::getId, id).eq(ErpPurchaseReturnDO::getStatus, status));
     }
 
+    /**
+     * 更新状态，并显式清空 fms_voucher_id（MyBatis-Plus 默认不更新 null 字段，故需要 .set(..., null) 显式处理）
+     */
+    default int updateByIdAndStatusAndClearVoucherId(Long id, Integer status, Integer newStatus) {
+        return update(new LambdaUpdateWrapper<ErpPurchaseReturnDO>()
+                .eq(ErpPurchaseReturnDO::getId, id).eq(ErpPurchaseReturnDO::getStatus, status)
+                .set(ErpPurchaseReturnDO::getStatus, newStatus)
+                .set(ErpPurchaseReturnDO::getFmsVoucherId, null));
+    }
+
     default ErpPurchaseReturnDO selectByNo(String no) {
         return selectOne(ErpPurchaseReturnDO::getNo, no);
     }
 
     default List<ErpPurchaseReturnDO> selectListByOrderId(Long orderId) {
         return selectList(ErpPurchaseReturnDO::getOrderId, orderId);
+    }
+
+    /**
+     * 查询某账套下指定状态、退货时间落在 [startTime, endTime) 区间的退货单列表（成本结转用）
+     */
+    default List<ErpPurchaseReturnDO> selectListByStatusAndReturnTimeBetween(
+            Integer status, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) {
+        return selectList(new LambdaQueryWrapper<ErpPurchaseReturnDO>()
+                .eq(ErpPurchaseReturnDO::getStatus, status)
+                .ge(ErpPurchaseReturnDO::getReturnTime, startTime)
+                .lt(ErpPurchaseReturnDO::getReturnTime, endTime));
     }
 
 }

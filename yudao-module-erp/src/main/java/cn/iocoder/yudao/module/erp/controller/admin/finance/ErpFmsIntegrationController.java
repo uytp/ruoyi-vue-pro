@@ -2,18 +2,29 @@ package cn.iocoder.yudao.module.erp.controller.admin.finance;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.integration.ErpFmsIntegrationHelperRespVO;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.integration.ErpInventoryCostReqVO;
+import cn.iocoder.yudao.module.erp.controller.admin.finance.vo.integration.ErpInventoryCostRespVO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.finance.integration.ErpInventoryCostDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.service.finance.integration.ErpInventoryCostService;
 import cn.iocoder.yudao.module.erp.service.finance.integration.ErpFmsIntegrationService;
+import cn.iocoder.yudao.module.erp.service.product.ErpProductService;
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
 import cn.iocoder.yudao.module.fms.service.config.FmsSubjectService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -34,6 +45,10 @@ public class ErpFmsIntegrationController {
     private ErpFmsIntegrationService erpFmsIntegrationService;
     @Resource
     private FmsSubjectService subjectService;
+    @Resource
+    private ErpInventoryCostService inventoryCostService;
+    @Resource
+    private ErpProductService productService;
 
     @GetMapping("/get-helper")
     @Operation(summary = "\u83b7\u5f97\u79d1\u76ee\u6620\u5c04\u4e0b\u62c9\u6846\u8f85\u52a9\u6570\u636e\uff08\u8d26\u5957\u7f16\u53f7 + \u672b\u7ea7\u79d1\u76ee\u5217\u8868\uff09")
@@ -61,6 +76,38 @@ public class ErpFmsIntegrationController {
                 }).collect(Collectors.toList());
         respVO.setSubjects(subjects);
         return success(respVO);
+    }
+
+    @PostMapping("/inventory-cost/generate")
+    @Operation(summary = "结转指定会计期间的存货成本（全月一次加权平均法），并生成FMS凭证")
+    public CommonResult<Long> generateInventoryCostVoucher(@Valid @RequestBody ErpInventoryCostReqVO reqVO) {
+        return success(inventoryCostService.calculateAndGenerateCostVoucher(reqVO.getPeriod(), getLoginUserId()));
+    }
+
+    @PostMapping("/inventory-cost/cancel")
+    @Operation(summary = "反结转指定会计期间的存货成本，清理/反审核对应的FMS凭证")
+    public CommonResult<Boolean> cancelInventoryCostVoucher(@Valid @RequestBody ErpInventoryCostReqVO reqVO) {
+        inventoryCostService.cancelCostVoucher(reqVO.getPeriod(), getLoginUserId());
+        return success(true);
+    }
+
+    @GetMapping("/inventory-cost/list")
+    @Operation(summary = "查询指定会计期间的存货成本结转明细列表")
+    public CommonResult<List<ErpInventoryCostRespVO>> getInventoryCostList(@RequestParam("period") String period) {
+        List<ErpInventoryCostDO> list = inventoryCostService.getInventoryCostList(period);
+        Map<Long, ErpProductDO> productMap = new java.util.HashMap<>();
+        list.forEach(o -> productMap.computeIfAbsent(o.getProductId(), productService::getProduct));
+        return success(list.stream().map(o -> {
+            ErpInventoryCostRespVO vo = new ErpInventoryCostRespVO();
+            vo.setProductId(o.getProductId());
+            ErpProductDO product = productMap.get(o.getProductId());
+            vo.setProductName(product == null ? null : product.getName());
+            vo.setPeriod(o.getPeriod()).setBeginCount(o.getBeginCount()).setBeginAmount(o.getBeginAmount())
+                    .setInCount(o.getInCount()).setInAmount(o.getInAmount()).setOutCount(o.getOutCount())
+                    .setAvgPrice(o.getAvgPrice()).setCostAmount(o.getCostAmount())
+                    .setEndCount(o.getEndCount()).setEndAmount(o.getEndAmount()).setFmsVoucherId(o.getFmsVoucherId());
+            return vo;
+        }).collect(Collectors.toList()));
     }
 
 }
