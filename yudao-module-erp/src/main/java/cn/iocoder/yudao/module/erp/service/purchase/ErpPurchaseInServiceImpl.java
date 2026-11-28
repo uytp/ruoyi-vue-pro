@@ -266,17 +266,27 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
             inventoryAmountMap.merge(new InventoryKey(inventorySubjectId, item.getProductId()), amount, BigDecimal::add);
         }
 
+        // 1.5 优惠金额冲减存货成本、其他金额计入存货成本：按各存货明细金额占比分摊到 inventoryAmountMap 上，
+        // 最后一条用减法得出尾差，保证分摊后合计与 (totalProductPrice - discountPrice + otherPrice) 分毫不差，
+        // 从而保证整张凭证借贷平衡（贷方 = purchaseIn.getTotalPrice() = totalProductPrice + totalTaxPrice - discountPrice + otherPrice）。
+        // 进项税额不受优惠/其他金额影响，因为优惠通常针对货款本身，进项税额按发票金额确定，单独在下面第 2.5 步处理。
+        BigDecimal discountPrice = purchaseIn.getDiscountPrice() == null ? BigDecimal.ZERO : purchaseIn.getDiscountPrice();
+        BigDecimal otherPrice = purchaseIn.getOtherPrice() == null ? BigDecimal.ZERO : purchaseIn.getOtherPrice();
+        BigDecimal inventoryAdjustment = otherPrice.subtract(discountPrice); // 正数=加到存货成本，负数=冲减存货成本
+        allocateInventoryAdjustment(inventoryAmountMap, inventoryAdjustment);
+
         // 2. 组装借方分录（存货）：科目若启用了"存货"辅助核算，就按产品自动同步并挂上对应辅助核算项目
+        // 分摊优惠/其他金额后，某个存货明细金额可能变为负数（优惠过大时），此时不能把借方记负数，要改记贷方（金额取绝对值）
         List<ErpFmsIntegrationService.EntryBO> entries = new java.util.ArrayList<>();
         inventoryAmountMap.forEach((key, amount) -> {
             if (amount.signum() == 0) {
                 return;
             }
-            entries.add(buildInventoryDebitEntry(accountSetId, key.subjectId(), key.productId(),
+            entries.add(buildInventoryEntry(accountSetId, key.subjectId(), key.productId(),
                     amount, purchaseIn.getNo(), loginUserId, productCache));
         });
 
-        // 2.5 进项增值税额单独成笔借方分录（不计入存货成本）
+        // 2.5 进项增值税额单独成一笔借方分录（不计入存货成本，也不受优惠/其他金额影响）
         BigDecimal totalTaxPrice = purchaseIn.getTotalTaxPrice() == null ? BigDecimal.ZERO : purchaseIn.getTotalTaxPrice();
         if (totalTaxPrice.signum() != 0) {
             FmsSubjectDO inputTaxSubject = erpFmsIntegrationService.getSubjectByCode(
@@ -306,14 +316,50 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
     }
 
     /**
-     * 构造存货借方分录：若存货科目启用了"存货"辅助核算，则自动同步创建/关联该产品对应的 FMS 存货辅助核算项目并挂上
+     * 将优惠/其他金额的调整净额，按各存货明细原金额占比分摊进 inventoryAmountMap（原地修改）。
+     * 最后一条用减法得出尾差，避免四舍五入导致分摊总额与调整额分毫不差。
+     * 若所有存货明细金额均为 0（理论上不会出现，仅兜底），改为平均分摊。
      */
-    private ErpFmsIntegrationService.EntryBO buildInventoryDebitEntry(Long accountSetId, Long inventorySubjectId,
+    private void allocateInventoryAdjustment(Map<?, BigDecimal> inventoryAmountMap, BigDecimal adjustment) {
+        if (adjustment.signum() == 0 || inventoryAmountMap.isEmpty()) {
+            return;
+        }
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Map<Object, BigDecimal> map = (Map<Object, BigDecimal>) (Map) inventoryAmountMap;
+        List<Object> keys = new java.util.ArrayList<>(map.keySet());
+        BigDecimal totalAmount = map.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (int i = 0; i < keys.size(); i++) {
+            Object key = keys.get(i);
+            BigDecimal part;
+            if (i == keys.size() - 1) {
+                part = adjustment.subtract(allocated); // 最后一条用减法汇平尾差
+            } else if (totalAmount.signum() == 0) {
+                part = adjustment.divide(BigDecimal.valueOf(keys.size()), 2, java.math.RoundingMode.HALF_UP); // 兜底：平均分摊
+                allocated = allocated.add(part);
+            } else {
+                BigDecimal ratio = map.get(key).divide(totalAmount, 10, java.math.RoundingMode.HALF_UP);
+                part = adjustment.multiply(ratio).setScale(2, java.math.RoundingMode.HALF_UP);
+                allocated = allocated.add(part);
+            }
+            map.merge(key, part, BigDecimal::add);
+        }
+    }
+
+    /**
+     * 构造存货分录：若存货科目启用了"存货"辅助核算，则自动同步创建/关联该产品对应的 FMS 存货辅助核算项目并挂上。
+     * amount 为分摊优惠/其他金额后的净额，可能为负数（优惠超过该产品原进货金额时）——此时不能把借方记负数，
+     * 改为记贷方（金额取绝对值），摘要里注明"冲减"以便阅读凭证时理解。
+     */
+    private ErpFmsIntegrationService.EntryBO buildInventoryEntry(Long accountSetId, Long inventorySubjectId,
             Long productId, BigDecimal amount, String purchaseInNo, Long userId, Map<Long, ErpProductDO> productCache) {
         ErpProductDO product = productCache.computeIfAbsent(productId, productService::getProduct);
-        String digest = "采购入库" + purchaseInNo + (product == null ? "" : "-" + product.getName());
-        ErpFmsIntegrationService.EntryBO entry = ErpFmsIntegrationService.EntryBO.of(
-                digest, inventorySubjectId, amount, BigDecimal.ZERO);
+        boolean negative = amount.signum() < 0;
+        String digest = "采购入库" + purchaseInNo + (product == null ? "" : "-" + product.getName())
+                + (negative ? "-冲减" : "");
+        ErpFmsIntegrationService.EntryBO entry = negative
+                ? ErpFmsIntegrationService.EntryBO.of(digest, inventorySubjectId, BigDecimal.ZERO, amount.abs())
+                : ErpFmsIntegrationService.EntryBO.of(digest, inventorySubjectId, amount, BigDecimal.ZERO);
         FmsSubjectDO inventorySubject = erpFmsIntegrationService.getSubjectById(accountSetId, inventorySubjectId);
         Long inventoryAuxTypeId = getAuxiliaryTypeIdForInventory(inventorySubject);
         if (inventoryAuxTypeId != null && product != null) {
