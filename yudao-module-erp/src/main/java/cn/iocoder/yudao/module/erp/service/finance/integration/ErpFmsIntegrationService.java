@@ -49,6 +49,27 @@ public interface ErpFmsIntegrationService {
     FmsSubjectDO getSubjectByCode(Long accountSetId, String code, String nameForError);
 
     /**
+     * 按编号查找账套下的会计科目，查不到返回 null（不报错，用于已知 id 再次获取完整信息的场景，比如取 auxiliaryTypeIds）
+     *
+     * @param accountSetId 账套编号
+     * @param subjectId 科目编号
+     * @return 会计科目，查不到为 null
+     */
+    FmsSubjectDO getSubjectById(Long accountSetId, Long subjectId);
+
+    /**
+     * 若科目已启用指定类别（客户/供应商等）的辅助核算，返回该类别在账套中的辅助核算类别编号；
+     * 未启用返回 null（调用方据此决定该分录是否要挂辅助核算）
+     *
+     * @param accountSetId 账套编号
+     * @param subjectAuxiliaryTypeIds 科目已启用的辅助核算类别编号数组（取自 FmsSubjectDO#getAuxiliaryTypeIds()）
+     * @param auxiliaryTypeEnumType 要判断的辅助核算类别枚举值，如 FmsAuxiliaryTypeEnum.SUPPLIER.getType()
+     * @return 该类别在账套中的辅助核算类别编号，未启用则为 null
+     */
+    Long getAuxiliaryTypeIdIfSubjectEnabled(Long accountSetId, java.util.List<Long> subjectAuxiliaryTypeIds,
+            Integer auxiliaryTypeEnumType);
+
+    /**
      * 获得或创建"供应商"在 FMS 辅助核算里对应的辅助核算项目编号（透明无感，自动同步）
      *
      * 使用确定性编码 "ERP_S" + 供应商编号 保证同一个供应商只会关联同一条辅助核算项目，
@@ -63,7 +84,7 @@ public interface ErpFmsIntegrationService {
      * @param supplierName 供应商名称
      * @return FMS 辅助核算项目编号
      */
-    Long getOrCreateSupplierAuxiliaryItemId(Long accountSetId, Long supplierId, String supplierName);
+    Long getOrCreateSupplierAuxiliaryItemId(Long accountSetId, Long supplierId, String supplierName, Long userId);
 
     /**
      * 获得或创建"客户"在 FMS 辅助核算里对应的辅助核算项目编号，逻辑同
@@ -74,7 +95,19 @@ public interface ErpFmsIntegrationService {
      * @param customerName 客户名称
      * @return FMS 辅助核算项目编号
      */
-    Long getOrCreateCustomerAuxiliaryItemId(Long accountSetId, Long customerId, String customerName);
+    Long getOrCreateCustomerAuxiliaryItemId(Long accountSetId, Long customerId, String customerName, Long userId);
+
+    /**
+     * 获得或创建"产品"在 FMS 辅助核算里对应的"存货"类辅助核算项目编号，逻辑同
+     * {@link #getOrCreateSupplierAuxiliaryItemId(Long, Long, String, Long)}
+     *
+     * @param accountSetId 账套编号
+     * @param productId 产品编号
+     * @param productName 产品名称
+     * @param userId 用户编号
+     * @return FMS 辅助核算项目编号
+     */
+    Long getOrCreateProductAuxiliaryItemId(Long accountSetId, Long productId, String productName, Long userId);
 
     /**
      * 生成凭证（封装凭证字选择、凭证号获取、凭证创建的公共流程）

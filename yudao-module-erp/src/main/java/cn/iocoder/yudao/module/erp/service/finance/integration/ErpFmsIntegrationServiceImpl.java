@@ -45,6 +45,10 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
      * 客户类辅助核算项目编码前缀：ERP_C + 客户编号
      */
     private static final String CUSTOMER_AUX_CODE_PREFIX = "ERP_C";
+    /**
+     * 产品（存货）类辅助核算项目编码前缀：ERP_P + 产品编号
+     */
+    private static final String PRODUCT_AUX_CODE_PREFIX = "ERP_P";
 
     @Resource
     private FmsFinanceParameterService financeParameterService;
@@ -88,15 +92,36 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
     }
 
     @Override
-    public Long getOrCreateSupplierAuxiliaryItemId(Long accountSetId, Long supplierId, String supplierName) {
-        return getOrCreateAuxiliaryItemId(accountSetId, FmsAuxiliaryTypeEnum.SUPPLIER.getType(),
-                SUPPLIER_AUX_CODE_PREFIX + supplierId, supplierName);
+    public FmsSubjectDO getSubjectById(Long accountSetId, Long subjectId) {
+        return subjectMapper.selectByIdAndAccountSetId(subjectId, accountSetId);
     }
 
     @Override
-    public Long getOrCreateCustomerAuxiliaryItemId(Long accountSetId, Long customerId, String customerName) {
+    public Long getAuxiliaryTypeIdIfSubjectEnabled(Long accountSetId, List<Long> subjectAuxiliaryTypeIds,
+            Integer auxiliaryTypeEnumType) {
+        if (subjectAuxiliaryTypeIds == null || subjectAuxiliaryTypeIds.isEmpty()) {
+            return null;
+        }
+        Long typeId = getAuxiliaryTypeId(accountSetId, auxiliaryTypeEnumType);
+        return (typeId != null && subjectAuxiliaryTypeIds.contains(typeId)) ? typeId : null;
+    }
+
+    @Override
+    public Long getOrCreateSupplierAuxiliaryItemId(Long accountSetId, Long supplierId, String supplierName, Long userId) {
+        return getOrCreateAuxiliaryItemId(accountSetId, FmsAuxiliaryTypeEnum.SUPPLIER.getType(),
+                SUPPLIER_AUX_CODE_PREFIX + supplierId, supplierName, userId);
+    }
+
+    @Override
+    public Long getOrCreateCustomerAuxiliaryItemId(Long accountSetId, Long customerId, String customerName, Long userId) {
         return getOrCreateAuxiliaryItemId(accountSetId, FmsAuxiliaryTypeEnum.CUSTOMER.getType(),
-                CUSTOMER_AUX_CODE_PREFIX + customerId, customerName);
+                CUSTOMER_AUX_CODE_PREFIX + customerId, customerName, userId);
+    }
+
+    @Override
+    public Long getOrCreateProductAuxiliaryItemId(Long accountSetId, Long productId, String productName, Long userId) {
+        return getOrCreateAuxiliaryItemId(accountSetId, FmsAuxiliaryTypeEnum.INVENTORY.getType(),
+                PRODUCT_AUX_CODE_PREFIX + productId, productName, userId);
     }
 
     /**
@@ -104,7 +129,7 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
      * 转为查询已存在的记录直接复用。名称变化时同步更新（仅当 FMS 侧名称与上次同步的名称一致，即未被手动改动过）。
      */
     @Transactional(rollbackFor = Exception.class)
-    protected Long getOrCreateAuxiliaryItemId(Long accountSetId, Integer auxiliaryType, String code, String name) {
+    protected Long getOrCreateAuxiliaryItemId(Long accountSetId, Integer auxiliaryType, String code, String name, Long userId) {
         FmsAuxiliaryItemDO existing = auxiliaryItemMapper.selectByTypeIdAndCode(accountSetId,
                 getAuxiliaryTypeId(accountSetId, auxiliaryType), code);
         if (existing != null) {
@@ -118,7 +143,7 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
             createReqVO.setCode(code);
             createReqVO.setName(name);
             createReqVO.setRemark("ERP 自动同步创建，请勿在此手动修改编码");
-            return auxiliaryItemService.createAuxiliaryItem(createReqVO, null);
+            return auxiliaryItemService.createAuxiliaryItem(createReqVO, userId);
         } catch (DuplicateKeyException e) {
             // 并发下另一个请求抢先创建成功，直接查出来复用，不产生重复记录
             FmsAuxiliaryItemDO winner = auxiliaryItemMapper.selectByTypeIdAndCode(accountSetId,
@@ -154,7 +179,7 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
         updateReqVO.setRemark(existing.getRemark());
         updateReqVO.setSpecification(existing.getSpecification());
         updateReqVO.setUnit(existing.getUnit());
-        auxiliaryItemService.updateAuxiliaryItem(updateReqVO, null);
+        auxiliaryItemService.updateAuxiliaryItem(updateReqVO, cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId());
     }
 
     /**
@@ -230,6 +255,11 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
         }
         if (Boolean.TRUE.equals(voucher.getPosted())) {
             throw exception(cn.iocoder.yudao.module.erp.enums.ErrorCodeConstants.ERP_FMS_VOUCHER_POSTED_CANNOT_UNAPPROVE);
+        }
+        // 凭证若已审核（但未过账），FMS 要求先反审核回"待审核"才能删除
+        if (cn.iocoder.yudao.module.fms.enums.voucher.FmsVoucherStatusEnum.APPROVED.getStatus().equals(voucher.getStatus())) {
+            voucherService.updateVoucherReviewStatus(accountSetId, List.of(voucherId),
+                    cn.iocoder.yudao.module.fms.enums.voucher.FmsVoucherStatusEnum.PENDING_REVIEW.getStatus(), userId);
         }
         voucherService.deleteVoucherList(accountSetId, List.of(voucherId), userId);
     }

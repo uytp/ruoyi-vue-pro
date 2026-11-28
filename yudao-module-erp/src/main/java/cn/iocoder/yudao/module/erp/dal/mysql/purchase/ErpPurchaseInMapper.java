@@ -60,6 +60,16 @@ public interface ErpPurchaseInMapper extends BaseMapperX<ErpPurchaseInDO> {
                 .eq(ErpPurchaseInDO::getId, id).eq(ErpPurchaseInDO::getStatus, status));
     }
 
+    /**
+     * 更新状态，并显式清空 fms_voucher_id（MyBatis-Plus 默认不更新 null 字段，故需要 .set(..., null) 显式处理）
+     */
+    default int updateByIdAndStatusAndClearVoucherId(Long id, Integer status, Integer newStatus) {
+        return update(new LambdaUpdateWrapper<ErpPurchaseInDO>()
+                .eq(ErpPurchaseInDO::getId, id).eq(ErpPurchaseInDO::getStatus, status)
+                .set(ErpPurchaseInDO::getStatus, newStatus)
+                .set(ErpPurchaseInDO::getFmsVoucherId, null));
+    }
+
     default ErpPurchaseInDO selectByNo(String no) {
         return selectOne(ErpPurchaseInDO::getNo, no);
     }

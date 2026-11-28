@@ -8,6 +8,13 @@ import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInPageReqVO;
 import cn.iocoder.yudao.module.erp.controller.admin.purchase.vo.in.ErpPurchaseInSaveReqVO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.product.ErpProductCategoryDO;
+import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpSupplierDO;
+import cn.iocoder.yudao.module.erp.service.finance.integration.ErpFmsIntegrationService;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceParameterDO;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
+import cn.iocoder.yudao.module.fms.enums.config.FmsAuxiliaryTypeEnum;
+import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseInItemDO;
 import cn.iocoder.yudao.module.erp.dal.dataobject.purchase.ErpPurchaseOrderDO;
@@ -69,6 +76,15 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
 
     @Resource
     private AdminUserApi adminUserApi;
+
+    @Resource
+    private cn.iocoder.yudao.module.erp.service.finance.integration.ErpFmsIntegrationService erpFmsIntegrationService;
+    @Resource
+    private cn.iocoder.yudao.module.erp.service.product.ErpProductCategoryService productCategoryService;
+    @Resource
+    private ErpSupplierService supplierService;
+    @Resource
+    private cn.iocoder.yudao.module.fms.service.config.FmsFinanceParameterService financeParameterService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -182,10 +198,19 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
         if (!approve && purchaseIn.getPaymentPrice().compareTo(BigDecimal.ZERO) > 0) {
             throw exception(PURCHASE_IN_PROCESS_FAIL_EXISTS_PAYMENT);
         }
+        // 1.4 反审核前校验关联的 FMS 凭证是否已过账（已过账则拒绝反审核，未过账则自动清除草稿凭证）
+        boolean shouldClearVoucherId = false;
+        if (!approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())
+                && purchaseIn.getFmsVoucherId() != null) {
+            erpFmsIntegrationService.validateAndCleanupVoucherBeforeUnapprove(
+                    erpFmsIntegrationService.getBusinessAccountSetId(), purchaseIn.getFmsVoucherId(), getLoginUserId());
+            shouldClearVoucherId = true;
+        }
 
-        // 2. 更新状态
-        int updateCount = purchaseInMapper.updateByIdAndStatus(id, purchaseIn.getStatus(),
-                new ErpPurchaseInDO().setStatus(status));
+        // 2. 更新状态（反审核且草稿凭证已被清理时，同步清空关联凭证编号，避免指向已删除的凭证）
+        int updateCount = shouldClearVoucherId
+                ? purchaseInMapper.updateByIdAndStatusAndClearVoucherId(id, purchaseIn.getStatus(), status)
+                : purchaseInMapper.updateByIdAndStatus(id, purchaseIn.getStatus(), new ErpPurchaseInDO().setStatus(status));
         if (updateCount == 0) {
             throw exception(approve ? PURCHASE_IN_APPROVE_FAIL : PURCHASE_IN_PROCESS_FAIL);
         }
@@ -203,6 +228,119 @@ public class ErpPurchaseInServiceImpl implements ErpPurchaseInService {
 
         // 4. 更新采购订单的入库数量
         updatePurchaseOrderInCount(purchaseIn.getOrderId());
+
+        // 5. ERP-FMS 联动：审核时自动生成凭证（全局开关开启时才执行）
+        if (approve && Boolean.TRUE.equals(erpFmsIntegrationService.isAutoVoucherEnabled())) {
+            Long voucherId = generatePurchaseInVoucher(purchaseIn, purchaseInItems);
+            purchaseInMapper.updateById(new ErpPurchaseInDO().setId(id).setFmsVoucherId(voucherId));
+        }
+    }
+
+    /**
+     * 采购入库审核通过后自动生成 FMS 记账凭证：借：存货科目（按产品分类汇集） 贷：应付账款（供应商辅助核算）
+     */
+    private Long generatePurchaseInVoucher(ErpPurchaseInDO purchaseIn, List<ErpPurchaseInItemDO> purchaseInItems) {
+        Long accountSetId = erpFmsIntegrationService.getBusinessAccountSetId();
+        Long loginUserId = getLoginUserId();
+
+        // 1. 按"存货科目+产品"组合汇集借方金额：产品 -> 分类 -> 存货科目（未配置则回退到财务参数里的全局默认存货科目）
+        // 按产品而不是简单按科目汇集，是因为存货科目如果启用了"存货"辅助核算，必须挂具体产品，不能合并
+        record InventoryKey(Long subjectId, Long productId) {}
+        Map<InventoryKey, BigDecimal> inventoryAmountMap = new java.util.LinkedHashMap<>();
+        Map<Long, ErpProductDO> productCache = new java.util.HashMap<>();
+        FmsFinanceParameterDO financeParameter = financeParameterService.getFinanceParameter(accountSetId);
+        Long defaultInventorySubjectId = financeParameter == null
+                ? null : financeParameter.getErpDefaultInventorySubjectId();
+        for (ErpPurchaseInItemDO item : purchaseInItems) {
+            ErpProductDO product = productCache.computeIfAbsent(item.getProductId(), productService::getProduct);
+            ErpProductCategoryDO category = product == null ? null
+                    : productCategoryService.getProductCategory(product.getCategoryId());
+            Long inventorySubjectId = category == null ? null : category.getFmsInventorySubjectId();
+            if (inventorySubjectId == null) {
+                inventorySubjectId = defaultInventorySubjectId;
+            }
+            if (inventorySubjectId == null) {
+                throw exception(ERP_FMS_INVENTORY_SUBJECT_MISSING);
+            }
+            BigDecimal amount = item.getTotalPrice() == null ? BigDecimal.ZERO : item.getTotalPrice();
+            inventoryAmountMap.merge(new InventoryKey(inventorySubjectId, item.getProductId()), amount, BigDecimal::add);
+        }
+
+        // 2. 组装借方分录（存货）：科目若启用了"存货"辅助核算，就按产品自动同步并挂上对应辅助核算项目
+        List<ErpFmsIntegrationService.EntryBO> entries = new java.util.ArrayList<>();
+        inventoryAmountMap.forEach((key, amount) -> {
+            if (amount.signum() == 0) {
+                return;
+            }
+            entries.add(buildInventoryDebitEntry(accountSetId, key.subjectId(), key.productId(),
+                    amount, purchaseIn.getNo(), loginUserId, productCache));
+        });
+
+        // 2.5 进项增值税额单独成笔借方分录（不计入存货成本）
+        BigDecimal totalTaxPrice = purchaseIn.getTotalTaxPrice() == null ? BigDecimal.ZERO : purchaseIn.getTotalTaxPrice();
+        if (totalTaxPrice.signum() != 0) {
+            FmsSubjectDO inputTaxSubject = erpFmsIntegrationService.getSubjectByCode(
+                    accountSetId, "22210101", "进项税额");
+            entries.add(ErpFmsIntegrationService.EntryBO.of(
+                    "采购入库" + purchaseIn.getNo() + "-进项税额",
+                    inputTaxSubject.getId(), totalTaxPrice, BigDecimal.ZERO));
+        }
+
+        // 3. 组装贷方分录（应付账款，挂供应商辅助核算）
+        FmsSubjectDO payableSubject = erpFmsIntegrationService.getSubjectByCode(
+                accountSetId, "2202", "应付账款");
+        ErpSupplierDO supplier = supplierService.getSupplier(purchaseIn.getSupplierId());
+        Long supplierAuxItemId = erpFmsIntegrationService.getOrCreateSupplierAuxiliaryItemId(
+                accountSetId, supplier.getId(), supplier.getName(), loginUserId);
+        Long supplierAuxTypeId = getAuxiliaryTypeIdBySubject(payableSubject);
+        ErpFmsIntegrationService.EntryBO creditEntry = ErpFmsIntegrationService.EntryBO.of(
+                "采购入库" + purchaseIn.getNo() + "-" + supplier.getName(),
+                payableSubject.getId(), BigDecimal.ZERO, purchaseIn.getTotalPrice());
+        if (supplierAuxTypeId != null) {
+            creditEntry.withAuxiliary(supplierAuxTypeId, supplierAuxItemId);
+        }
+        entries.add(creditEntry);
+
+        // 4. 生成凭证
+        return erpFmsIntegrationService.createVoucher(accountSetId, purchaseIn.getInTime(), entries, loginUserId);
+    }
+
+    /**
+     * 构造存货借方分录：若存货科目启用了"存货"辅助核算，则自动同步创建/关联该产品对应的 FMS 存货辅助核算项目并挂上
+     */
+    private ErpFmsIntegrationService.EntryBO buildInventoryDebitEntry(Long accountSetId, Long inventorySubjectId,
+            Long productId, BigDecimal amount, String purchaseInNo, Long userId, Map<Long, ErpProductDO> productCache) {
+        ErpProductDO product = productCache.computeIfAbsent(productId, productService::getProduct);
+        String digest = "采购入库" + purchaseInNo + (product == null ? "" : "-" + product.getName());
+        ErpFmsIntegrationService.EntryBO entry = ErpFmsIntegrationService.EntryBO.of(
+                digest, inventorySubjectId, amount, BigDecimal.ZERO);
+        FmsSubjectDO inventorySubject = erpFmsIntegrationService.getSubjectById(accountSetId, inventorySubjectId);
+        Long inventoryAuxTypeId = getAuxiliaryTypeIdForInventory(inventorySubject);
+        if (inventoryAuxTypeId != null && product != null) {
+            Long inventoryAuxItemId = erpFmsIntegrationService.getOrCreateProductAuxiliaryItemId(
+                    accountSetId, product.getId(), product.getName(), userId);
+            entry.withAuxiliary(inventoryAuxTypeId, inventoryAuxItemId);
+        }
+        return entry;
+    }
+
+    /**
+     * 若科目已启用"存货"辅助核算，返回对应的辅助核算类别编号；未启用则返回 null
+     */
+    private Long getAuxiliaryTypeIdForInventory(FmsSubjectDO subject) {
+        if (subject == null) {
+            return null;
+        }
+        return erpFmsIntegrationService.getAuxiliaryTypeIdIfSubjectEnabled(subject.getAccountSetId(),
+                subject.getAuxiliaryTypeIds(), cn.iocoder.yudao.module.fms.enums.config.FmsAuxiliaryTypeEnum.INVENTORY.getType());
+    }
+
+    /**
+     * 若科目已启用"供应商"辅助核算，返回对应的辅助核算类别编号；未启用则返回 null（分录不挂辅助核算）
+     */
+    private Long getAuxiliaryTypeIdBySubject(FmsSubjectDO subject) {
+        return erpFmsIntegrationService.getAuxiliaryTypeIdIfSubjectEnabled(subject.getAccountSetId(),
+                subject.getAuxiliaryTypeIds(), FmsAuxiliaryTypeEnum.SUPPLIER.getType());
     }
 
     @Override
