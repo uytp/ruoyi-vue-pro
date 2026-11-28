@@ -322,7 +322,7 @@ public interface ErrorCodeConstants {
     ErrorCode SALARY_SHEET_VOUCHER_GENERATED = new ErrorCode(1_052_114_014, "{} 的工资凭证已经生成，请先撤销再重新核算或生成");
     ErrorCode SALARY_SHEET_VOUCHER_NOT_GENERATED = new ErrorCode(1_052_114_015, "{} 还没有生成工资凭证");
     ErrorCode SALARY_SHEET_NOT_CALCULATED = new ErrorCode(1_052_114_016, "{} 还没有核算工资，请先核算");
-    ErrorCode SALARY_SHEET_ALREADY_PAID = new ErrorCode(1_052_114_017, "{} 的工资已经发放过了，不能重复发放");
+    ErrorCode SALARY_SHEET_ALREADY_PAID = new ErrorCode(1_052_114_017, "{} 的工资已经发放过了，不能重复发放，也不能撤销计提凭证");
     ErrorCode SALARY_SHEET_NOT_GENERATED_FOR_PAY = new ErrorCode(1_052_114_018, "{} 还没有生成工资凭证，不能发放工资");
     ErrorCode SALARY_EXPENSE_SUBJECT_MISSING = new ErrorCode(1_052_114_019, "工资项目【{}】没有配置对应的会计科目，请先在工资项目设置里补充");
     ErrorCode SALARY_PAYABLE_SUBJECT_MISSING = new ErrorCode(1_052_114_020, "没有找到“应付职工薪酬”科目（编码 2211），请先在科目设置里添加");
