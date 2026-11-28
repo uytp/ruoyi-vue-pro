@@ -43,6 +43,9 @@ public class ErpAccountRespVO {
     @ExcelProperty("是否默认")
     private Boolean defaultStatus;
 
+    @Schema(description = "对应FMS银行存款/现金类科目编号；为空则该账户下的收付款单无法生成凭证", example = "1")
+    private Long fmsSubjectId;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;

@@ -8,10 +8,14 @@ import cn.iocoder.yudao.framework.common.util.number.NumberUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.common.util.string.StrUtils;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.accountset.FmsAccountSetInitializeReqVO;
+import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsErpIntegrationSettingRespVO;
+import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsErpIntegrationSettingUpdateReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsFinanceParameterUpdateReqVO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsAccountSetDO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceParameterDO;
+import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsSubjectDO;
 import cn.iocoder.yudao.module.fms.dal.mysql.config.FmsFinanceParameterMapper;
+import cn.iocoder.yudao.module.fms.dal.mysql.config.FmsSubjectMapper;
 import cn.iocoder.yudao.module.fms.service.config.FmsAccountSetService;
 import cn.iocoder.yudao.module.fms.service.config.FmsSubjectService;
 import com.mzt.logapi.context.LogRecordContext;
@@ -30,6 +34,7 @@ import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.ACCOUNT_SET_N
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.ACCOUNT_SET_SETTINGS_RULE_INVALID;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.ACCOUNT_SET_SETTINGS_RULE_SHRINK;
 import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.FINANCE_PARAMETER_NOT_EXISTS;
+import static cn.iocoder.yudao.module.fms.enums.ErrorCodeConstants.ERP_INTEGRATION_SUBJECT_INVALID;
 import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.FMS_FINANCE_PARAMETER_TYPE;
 import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.FMS_FINANCE_PARAMETER_UPDATE_SUB_TYPE;
 import static cn.iocoder.yudao.module.fms.enums.LogRecordConstants.FMS_FINANCE_PARAMETER_UPDATE_SUCCESS;
@@ -54,6 +59,8 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
     @Resource
     @Lazy // 延迟加载，避免循环依赖
     private FmsSubjectService subjectService;
+    @Resource
+    private FmsSubjectMapper subjectMapper;
 
     @Override
     public void initializeFinanceParameter(Long accountSetId, FmsAccountSetInitializeReqVO initializeReqVO) {
@@ -89,6 +96,53 @@ public class FmsFinanceParameterServiceImpl implements FmsFinanceParameterServic
     public Long getDefaultBusinessAccountSetId() {
         FmsFinanceParameterDO financeParameter = financeParameterMapper.selectDefaultBusinessAccountSet();
         return financeParameter == null ? null : financeParameter.getDefaultBusinessAccountSetId();
+    }
+
+    @Override
+    public FmsErpIntegrationSettingRespVO getErpIntegrationSetting(Long accountSetId, Long userId) {
+        // 1. 校验账套读权限
+        accountSetService.validateAccountSetReadPermission(accountSetId, userId);
+
+        // 2. 查询财务参数
+        FmsFinanceParameterDO financeParameter = validateFinanceParameterExists(accountSetId);
+        return BeanUtils.toBean(financeParameter, FmsErpIntegrationSettingRespVO.class);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateErpIntegrationSetting(FmsErpIntegrationSettingUpdateReqVO updateReqVO, Long userId) {
+        // 1.1 校验账套写权限
+        accountSetService.validateAccountSetWritePermission(updateReqVO.getAccountSetId(), userId);
+        // 1.2 校验财务参数存在
+        FmsFinanceParameterDO financeParameter = validateFinanceParameterExists(updateReqVO.getAccountSetId());
+
+        // 2.1 校验默认记账账套存在（若填写了）：指向的是任意账套，不要求当前用户对其有写权限，只要求存在
+        if (updateReqVO.getDefaultBusinessAccountSetId() != null) {
+            accountSetService.validateAccountSetExists(updateReqVO.getDefaultBusinessAccountSetId());
+        }
+        // 2.2 校验默认存货/收入/现金折扣科目都属于当前账套（若填写了）
+        validateSubjectBelongsToAccountSet(updateReqVO.getAccountSetId(), updateReqVO.getErpDefaultInventorySubjectId(), "默认存货科目");
+        validateSubjectBelongsToAccountSet(updateReqVO.getAccountSetId(), updateReqVO.getErpDefaultIncomeSubjectId(), "默认收入科目");
+        validateSubjectBelongsToAccountSet(updateReqVO.getAccountSetId(), updateReqVO.getErpDefaultCashDiscountSubjectId(), "现金折扣科目");
+
+        // 3. 更新（5个字段均可能传 null 表示清空，必须用显式 .set(...) 的 Mapper 方法，不能用 updateById）
+        financeParameterMapper.updateErpIntegrationSetting(financeParameter.getId(),
+                updateReqVO.getErpAutoVoucherEnabled(), updateReqVO.getDefaultBusinessAccountSetId(),
+                updateReqVO.getErpDefaultInventorySubjectId(), updateReqVO.getErpDefaultIncomeSubjectId(),
+                updateReqVO.getErpDefaultCashDiscountSubjectId());
+    }
+
+    /**
+     * 校验科目存在、属于当前账套、且是末级科目（凭证分录只能挂末级科目，这几个默认科目同理）
+     */
+    private void validateSubjectBelongsToAccountSet(Long accountSetId, Long subjectId, String nameForError) {
+        if (subjectId == null) {
+            return;
+        }
+        FmsSubjectDO subject = subjectMapper.selectByIdAndAccountSetId(subjectId, accountSetId);
+        if (subject == null) {
+            throw exception(ERP_INTEGRATION_SUBJECT_INVALID, nameForError);
+        }
     }
 
     @Override

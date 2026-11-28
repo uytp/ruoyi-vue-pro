@@ -2,6 +2,8 @@ package cn.iocoder.yudao.module.fms.controller.admin.config;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsErpIntegrationSettingRespVO;
+import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsErpIntegrationSettingUpdateReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsFinanceParameterRespVO;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsFinanceParameterUpdateReqVO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceParameterDO;
@@ -49,6 +51,24 @@ public class FmsFinanceParameterController {
     public CommonResult<Boolean> updateFinanceParameter(
             @Valid @RequestBody FmsFinanceParameterUpdateReqVO updateReqVO) {
         financeParameterService.updateFinanceParameter(updateReqVO, getLoginUserId());
+        return success(true);
+    }
+
+    @GetMapping("/get-erp-integration-setting")
+    @Operation(summary = "获得ERP联动设置")
+    @Parameter(name = "accountSetId", description = "账套编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('fms:config:finance-parameter:query')")
+    public CommonResult<FmsErpIntegrationSettingRespVO> getErpIntegrationSetting(
+            @RequestParam("accountSetId") Long accountSetId) {
+        return success(financeParameterService.getErpIntegrationSetting(accountSetId, getLoginUserId()));
+    }
+
+    @PutMapping("/update-erp-integration-setting")
+    @Operation(summary = "更新ERP联动设置")
+    @PreAuthorize("@ss.hasPermission('fms:config:finance-parameter:update')")
+    public CommonResult<Boolean> updateErpIntegrationSetting(
+            @Valid @RequestBody FmsErpIntegrationSettingUpdateReqVO updateReqVO) {
+        financeParameterService.updateErpIntegrationSetting(updateReqVO, getLoginUserId());
         return success(true);
     }
 

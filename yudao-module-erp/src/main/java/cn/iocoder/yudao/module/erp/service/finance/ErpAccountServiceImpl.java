@@ -44,7 +44,7 @@ public class ErpAccountServiceImpl implements ErpAccountService {
         validateAccountExists(updateReqVO.getId());
         // 更新
         ErpAccountDO updateObj = BeanUtils.toBean(updateReqVO, ErpAccountDO.class);
-        accountMapper.updateById(updateObj);
+        accountMapper.updateByIdWithFmsSubjectClear(updateObj);
     }
 
     @Override

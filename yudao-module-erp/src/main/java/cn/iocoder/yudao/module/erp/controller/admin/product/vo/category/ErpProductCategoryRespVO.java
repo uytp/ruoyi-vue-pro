@@ -40,6 +40,9 @@ public class ErpProductCategoryRespVO {
     @DictFormat(DictTypeConstants.COMMON_STATUS)
     private Integer status;
 
+    @Schema(description = "对应FMS存货类科目编号；为空则使用财务参数里的全局默认存货科目", example = "15")
+    private Long fmsInventorySubjectId;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;

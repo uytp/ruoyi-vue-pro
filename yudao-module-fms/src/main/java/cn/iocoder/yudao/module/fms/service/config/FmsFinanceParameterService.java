@@ -1,6 +1,8 @@
 package cn.iocoder.yudao.module.fms.service.config;
 
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.accountset.FmsAccountSetInitializeReqVO;
+import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsErpIntegrationSettingRespVO;
+import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsErpIntegrationSettingUpdateReqVO;
 import cn.iocoder.yudao.module.fms.controller.admin.config.vo.financeparameter.FmsFinanceParameterUpdateReqVO;
 import cn.iocoder.yudao.module.fms.dal.dataobject.config.FmsFinanceParameterDO;
 
@@ -62,5 +64,23 @@ public interface FmsFinanceParameterService {
      * @return 默认记账账套编号，未配置时为 null
      */
     Long getDefaultBusinessAccountSetId();
+
+    /**
+     * 获得指定账套的 ERP 联动设置（全局开关、默认账套、默认存货/收入/现金折扣科目）
+     *
+     * @param accountSetId 账套编号
+     * @param userId 用户编号
+     * @return ERP 联动设置
+     */
+    FmsErpIntegrationSettingRespVO getErpIntegrationSetting(Long accountSetId, Long userId);
+
+    /**
+     * 更新 ERP 联动设置：与 {@link #updateFinanceParameter} 分开，互不影响对方未维护的字段
+     * （会计制度、科目层级等页面不会碰 ERP 联动字段，ERP 联动设置页面也不会碰会计制度等字段）
+     *
+     * @param updateReqVO 更新信息
+     * @param userId 用户编号
+     */
+    void updateErpIntegrationSetting(FmsErpIntegrationSettingUpdateReqVO updateReqVO, Long userId);
 
 }

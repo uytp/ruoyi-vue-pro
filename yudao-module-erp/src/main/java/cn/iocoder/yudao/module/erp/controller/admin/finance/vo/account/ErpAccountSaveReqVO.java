@@ -33,4 +33,7 @@ public class ErpAccountSaveReqVO {
     @NotNull(message = "排序不能为空")
     private Integer sort;
 
+    @Schema(description = "对应FMS银行存款/现金类科目编号；为空则该账户下的收付款单无法生成凭证", example = "1")
+    private Long fmsSubjectId;
+
 }

@@ -40,6 +40,16 @@ public interface ErpFmsIntegrationService {
     Long getBusinessAccountSetId();
 
     /**
+     * 获得当前租户应归属的 FMS 记账账套编号，未配置时返回 null（不抛异常）。
+     *
+     * 供前端下拉选择科目等查询场景使用：这类场景不该因为还没配置好联动就直接报错阻断页面，
+     * 应该让前端自行判断 null 并提示"请先配置默认记账账套"。
+     *
+     * @return 账套编号，未配置时为 null
+     */
+    Long getBusinessAccountSetIdOrNull();
+
+    /**
      * 按编码查找账套下的会计科目，查不到直接抛出业务异常（异常信息包含编码和科目名称）
      *
      * @param accountSetId 账套编号

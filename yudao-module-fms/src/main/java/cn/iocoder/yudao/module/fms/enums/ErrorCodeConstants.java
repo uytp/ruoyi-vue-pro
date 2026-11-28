@@ -335,5 +335,7 @@ public interface ErrorCodeConstants {
     ErrorCode ERP_INTEGRATION_INVENTORY_SUBJECT_MISSING = new ErrorCode(1_052_115_003,
             "没有找到可用的存货科目：产品分类未配置，且财务参数里也没有设置全局默认存货科目");
     ErrorCode ERP_INTEGRATION_INCOME_SUBJECT_MISSING = new ErrorCode(1_052_115_004, "财务参数里没有设置全局默认主营业务收入科目");
+    ErrorCode ERP_INTEGRATION_SUBJECT_INVALID = new ErrorCode(1_052_115_005,
+            "{}对应的科目不存在，或不属于当前账套");
 
 }

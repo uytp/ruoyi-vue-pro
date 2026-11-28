@@ -85,6 +85,11 @@ public class ErpFmsIntegrationServiceImpl implements ErpFmsIntegrationService {
     }
 
     @Override
+    public Long getBusinessAccountSetIdOrNull() {
+        return financeParameterService.getDefaultBusinessAccountSetId();
+    }
+
+    @Override
     public FmsSubjectDO getSubjectByCode(Long accountSetId, String code, String nameForError) {
         FmsSubjectDO subject = subjectMapper.selectByAccountSetIdAndCode(accountSetId, code);
         if (subject == null) {

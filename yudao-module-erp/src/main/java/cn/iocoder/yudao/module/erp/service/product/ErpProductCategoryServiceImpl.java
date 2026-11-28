@@ -58,7 +58,7 @@ public class ErpProductCategoryServiceImpl implements ErpProductCategoryService 
 
         // 更新
         ErpProductCategoryDO updateObj = BeanUtils.toBean(updateReqVO, ErpProductCategoryDO.class);
-        erpProductCategoryMapper.updateById(updateObj);
+        erpProductCategoryMapper.updateByIdWithFmsSubjectClear(updateObj);
     }
 
     @Override
