@@ -602,6 +602,10 @@ public class FmsSalaryServiceImpl implements FmsSalaryService {
             throw exception(SALARY_SHEET_ALREADY_PAID, period);
         }
         deleteVoucherIfExists(accountSetId, sheet.getVoucherId(), userId);
+        // 彻底物理删除本次撤销前遗留的工资表明细软删除记录（如果有），避免下次重新核算时
+        // deleteBySheetId 的逻辑删除 UPDATE 撞上历史的软删除记录，触发唯一索引
+        // (sheet_id, employee_id, deleted, tenant_id) 冲突报 500（真机测试发现，2026-11-30）。
+        sheetItemMapper.purgeDeletedBySheetId(sheet.getId());
         sheet.setVoucherId(null);
         sheet.setStatus(FmsSalarySheetDO.STATUS_CALCULATED);
         sheetMapper.updateById(sheet);
