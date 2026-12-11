@@ -1,0 +1,12 @@
+TRUNCATE TABLE system_oauth2_access_token;
+TRUNCATE TABLE system_oauth2_refresh_token;
+TRUNCATE TABLE system_login_log;
+TRUNCATE TABLE system_operate_log;
+TRUNCATE TABLE system_notify_message;
+TRUNCATE TABLE system_sms_log;
+TRUNCATE TABLE system_mail_log;
+TRUNCATE TABLE infra_api_access_log;
+TRUNCATE TABLE infra_api_error_log;
+TRUNCATE TABLE infra_job_log;
+DELETE FROM infra_file_config WHERE master=0 OR config LIKE '%iocoder%';
+UPDATE infra_file_config SET config=REPLACE(config,'iocoder.cn','localhost') WHERE config LIKE '%iocoder%';
