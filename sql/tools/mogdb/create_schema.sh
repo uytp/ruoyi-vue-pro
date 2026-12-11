@@ -12,7 +12,7 @@ export LD_LIBRARY_PATH="${GAUSSHOME}/lib:${LD_LIBRARY_PATH:-}"
 port="${GS_PORT:-5432}"
 owner="${MOGDB_OWNER:-mogdb}" # 应用连接使用的账号，官方镜像默认创建 mogdb 用户；omm 初始用户不允许远程连接
 password="${GS_PASSWORD:?GS_PASSWORD 未设置，请检查 docker-compose.yaml 中 mogdb 服务的环境变量}"
-database="${MOGDB_DATABASE:-ruoyi-vue-pro}"
+database="${MOGDB_DATABASE:-tycw}"
 
 if [[ ! "${database}" =~ ^[A-Za-z0-9_-]+$ ]]; then
     echo "数据库名 ${database} 不合法，只允许字母、数字、下划线和中划线" >&2
@@ -54,7 +54,7 @@ if ! "${client[@]}" -d postgres -c "CREATE DATABASE \"${database}\" OWNER \"${ow
     exit 1
 fi
 
-# 4. 使用数据库所有者，按 quartz、ruoyi-vue-pro 的顺序导入脚本（ON_ERROR_STOP 遇到错误立即退出，失败时保留数据库，便于排查）
+# 4. 使用数据库所有者，按 quartz、tycw 的顺序导入脚本（ON_ERROR_STOP 遇到错误立即退出，失败时保留数据库，便于排查）
 owner_client=("${client[@]}" -U "${owner}" -W "${password}" -d "${database}")
 "${owner_client[@]}" -f /tmp/quartz.sql
 "${owner_client[@]}" -f /tmp/schema.sql

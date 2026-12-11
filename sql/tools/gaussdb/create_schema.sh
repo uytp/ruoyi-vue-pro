@@ -1,6 +1,6 @@
 #!/bin/bash
 # 初始化 GaussDB 数据库：使用 GaussDB 的 gsql 客户端，创建 PG 兼容模式（DBCOMPATIBILITY = 'PG'）、UTF8 编码的全新数据库，并导入 sql/opengauss 脚本
-# GaussDB 已内置 dual 视图（sys.dual、pg_catalog.dual），导入时只跳过 sql/opengauss/ruoyi-vue-pro.sql 开头创建 dual 表的一段，不修改内置视图，其余 SQL 保持不变
+# GaussDB 已内置 dual 视图（sys.dual、pg_catalog.dual），导入时只跳过 sql/opengauss/tycw.sql 开头创建 dual 表的一段，不修改内置视图，其余 SQL 保持不变
 # 数据库已存在（包括空库）时拒绝导入；任一步骤失败都以非零状态退出
 # 执行：GAUSSDB_PORT=8000 GAUSSDB_USER='数据库账号' GAUSSDB_PASSWORD='数据库密码' bash sql/tools/gaussdb/create_schema.sh
 set -euo pipefail
@@ -10,7 +10,7 @@ port="${GAUSSDB_PORT:?GAUSSDB_PORT 未设置，请设置为 GaussDB 的端口}"
 user="${GAUSSDB_USER:?GAUSSDB_USER 未设置，请设置为具有 CREATEDB 权限的数据库账号}"
 password="${GAUSSDB_PASSWORD:?GAUSSDB_PASSWORD 未设置，请设置为数据库账号的实际密码}"
 maintenance_db="${GAUSSDB_MAINTENANCE_DB:-postgres}"
-database="${GAUSSDB_DATABASE:-ruoyi-vue-pro}"
+database="${GAUSSDB_DATABASE:-tycw}"
 sql_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../opengauss" && pwd)"
 
 if [[ ! "${database}" =~ ^[A-Za-z0-9_-]+$ ]]; then
@@ -47,9 +47,9 @@ if ! awk -v q="'" '
     }
     { print }
     END { exit (blocks == 1 && statements == 3 && !skipping && !unexpected) ? 0 : 1 }
-' "${sql_dir}/ruoyi-vue-pro.sql" > "${schema_file}" \
+' "${sql_dir}/tycw.sql" > "${schema_file}" \
     || grep -Eq '^(DROP TABLE IF EXISTS dual;|CREATE TABLE dual|INSERT INTO dual )' "${schema_file}"; then
-    echo "${sql_dir}/ruoyi-vue-pro.sql 中 dual 表一段的格式与预期不一致，拒绝导入；请检查脚本是否由 sql/tools/convertor.py 生成" >&2
+    echo "${sql_dir}/tycw.sql 中 dual 表一段的格式与预期不一致，拒绝导入；请检查脚本是否由 sql/tools/convertor.py 生成" >&2
     exit 1
 fi
 
@@ -78,7 +78,7 @@ if [ "${compatibility}" != "PG" ]; then
     exit 1
 fi
 
-# 5. 按 quartz、ruoyi-vue-pro 的顺序导入脚本（ON_ERROR_STOP 遇到错误立即退出，失败时保留数据库，便于排查）
+# 5. 按 quartz、tycw 的顺序导入脚本（ON_ERROR_STOP 遇到错误立即退出，失败时保留数据库，便于排查）
 "${client[@]}" -d "${database}" -f "${sql_dir}/quartz.sql"
 "${client[@]}" -d "${database}" -f "${schema_file}"
 

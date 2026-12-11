@@ -1,0 +1,7 @@
+com.tycw.framework.apilog.config.TycwApiLogAutoConfiguration
+com.tycw.framework.jackson.config.TycwJacksonAutoConfiguration
+com.tycw.framework.swagger.config.TycwSwaggerAutoConfiguration
+com.tycw.framework.web.config.TycwWebAutoConfiguration
+com.tycw.framework.xss.config.TycwXssAutoConfiguration
+com.tycw.framework.banner.config.TycwBannerAutoConfiguration
+com.tycw.framework.encrypt.config.TycwApiEncryptAutoConfiguration

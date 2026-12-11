@@ -1,0 +1,2 @@
+
+  通用财务 Application Version: ${tycw.info.version}

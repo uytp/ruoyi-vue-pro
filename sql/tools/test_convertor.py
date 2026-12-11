@@ -459,8 +459,8 @@ CREATE TABLE `demo_flags`  (
         with self.assertRaises(ValueError):
             convert(SQLServerConvertor(self.write_sql(sql)))
 
-    def test_ruoyi_vue_pro(self):
-        convertor = SQLServerConvertor(os.path.join(MYSQL_DIR, "ruoyi-vue-pro.sql"))
+    def test_tycw(self):
+        convertor = SQLServerConvertor(os.path.join(MYSQL_DIR, "tycw.sql"))
         source_bits, source_integers = [], []
         for table_sql in convertor.original_table_script_list:
             source_bits += re.findall(r"^\s*`(\w+)`\s+bit\b[^\n]*", table_sql, flags=re.MULTILINE)
@@ -689,8 +689,8 @@ COMMIT;
                 # TIMESTAMP 字面量只用于 Oracle
                 self.assertNotIn("TIMESTAMP '", out)
 
-    def test_ruoyi_vue_pro(self):
-        convertor = OracleConvertor(os.path.join(MYSQL_DIR, "ruoyi-vue-pro.sql"))
+    def test_tycw(self):
+        convertor = OracleConvertor(os.path.join(MYSQL_DIR, "tycw.sql"))
         source_datetimes = []
         for table_sql in convertor.original_table_script_list:
             source_datetimes += re.findall(r"^\s*`\w+`\s+(datetime|timestamp)\b(\(\d+\))?", table_sql, flags=re.MULTILINE)
@@ -870,9 +870,9 @@ CREATE TABLE `demo_clock`  (
                 self.assertIn(f"DEFAULT {n}'2026-01-01 00:00:00.123'", self.column_line("fmt", out))
                 self.assertIn("DEFAULT 0", self.column_line("num", out))
 
-    def test_ruoyi_vue_pro(self):
+    def test_tycw(self):
         # 官方脚本只有不带精度的 datetime 与不带精度的 CURRENT_TIMESTAMP，各目标数据库不出现精度与 SYSDATETIME()
-        path = os.path.join(MYSQL_DIR, "ruoyi-vue-pro.sql")
+        path = os.path.join(MYSQL_DIR, "tycw.sql")
         for convertor_class in (PostgreSQLConvertor, KingbaseConvertor, OpengaussConvertor, HighGoConvertor,
                                 SQLServerConvertor, DM8Convertor):
             with self.subTest(convertor_class.__name__):
@@ -1049,9 +1049,9 @@ COMMIT;
                 out, _ = convert(convertor_class(path))
                 self.assertIn(line + "\n", out)
 
-    def test_ruoyi_vue_pro(self):
+    def test_tycw(self):
         # 官方脚本的无符号整数只有 system_social_user、system_social_user_bind 的 bigint UNSIGNED 主键
-        path = os.path.join(MYSQL_DIR, "ruoyi-vue-pro.sql")
+        path = os.path.join(MYSQL_DIR, "tycw.sql")
         for convertor_class in (PostgreSQLConvertor, KingbaseConvertor, OpengaussConvertor, HighGoConvertor):
             with self.subTest(convertor_class.__name__):
                 out, err = convert(convertor_class(path))
@@ -1219,9 +1219,9 @@ COMMIT;
                 out, _ = convert(convertor_class(path))
                 self.assertIn(f"INSERT INTO demo_text {columns} VALUES {values}", out)
 
-    def test_ruoyi_vue_pro(self):
+    def test_tycw(self):
         # 官方脚本没有本次补充的 char、tinytext、mediumtext、tinyblob、longblob，各目标数据库的输出不受影响
-        convertor = OracleConvertor(os.path.join(MYSQL_DIR, "ruoyi-vue-pro.sql"))
+        convertor = OracleConvertor(os.path.join(MYSQL_DIR, "tycw.sql"))
         for table_sql in convertor.original_table_script_list:
             self.assertFalse(re.findall(r"(?im)^\s*`\w+`\s+(?:char|tinytext|mediumtext|tinyblob|longblob)\b", table_sql))
 
@@ -1464,10 +1464,10 @@ CREATE TABLE `demo_float`  (
                 with self.assertRaises(ValueError):
                     convert(convertor_class(path))
 
-    def test_ruoyi_vue_pro(self):
+    def test_tycw(self):
         # 官方脚本没有定点数、浮点数列，各目标数据库的输出不受影响；quartz 的 decimal 列属于不转换的 qrtz 表
         pattern = r"(?im)^\s*`\w+`\s+(?:decimal|dec|numeric|fixed|float|double|real)\b"
-        convertor = OracleConvertor(os.path.join(MYSQL_DIR, "ruoyi-vue-pro.sql"))
+        convertor = OracleConvertor(os.path.join(MYSQL_DIR, "tycw.sql"))
         for table_sql in convertor.original_table_script_list:
             self.assertFalse(re.findall(pattern, table_sql))
         convertor = OracleConvertor(os.path.join(MYSQL_DIR, "quartz.sql"))
@@ -1638,7 +1638,7 @@ COMMIT;
                     "`DEFAULT .5` double NULL", "`a` double DEFAULT .5 + 1", "`a` double DEFAULT .5*2",
                     "`a` double DEFAULT 0.5", "`a` double DEFAULT .5x", "`a` double DEFAULT .5.1",
                     "`a` double DEFAULT ..5", "`a` double XDEFAULT .5", "`a` double DEFAULT .",
-                    "`yudao_default_number_0` double DEFAULT .5"):
+                    "`tycw_default_number_0` double DEFAULT .5"):
             with self.subTest(sql):
                 self.assertEqual((sql, {}), protect_default_numbers(sql))
 
@@ -1650,7 +1650,7 @@ COMMIT;
                 out, err = convert(convertor_class(path))
                 self.assertNotIn("无法正常解析", err)
                 self.assertIn("CREATE TABLE demo_dot (", out)
-                self.assertNotIn("yudao_default_number", out)
+                self.assertNotIn("tycw_default_number", out)
                 defaults = self.ORACLE_DEFAULTS if convertor_class is OracleConvertor else self.DEFAULTS
                 for name, value in defaults.items():
                     line = re.search(rf"(?m)^ +{name} (.*?),?$", out).group(1)
@@ -1665,9 +1665,9 @@ COMMIT;
                 }.get(convertor_class, "(1, .5, .5, 'DEFAULT .5')")
                 self.assertIn(f"VALUES {insert}", out)
 
-    def test_ruoyi_vue_pro(self):
+    def test_tycw(self):
         # 官方脚本没有以小数点开头的数值默认值，解析前的建表语句保持原样，各目标数据库的输出不受影响
-        for sql_file in ("ruoyi-vue-pro.sql", "quartz.sql"):
+        for sql_file in ("tycw.sql", "quartz.sql"):
             convertor = PostgreSQLConvertor(os.path.join(MYSQL_DIR, sql_file))
             for table_sql in convertor.table_script_list:
                 with self.subTest(f"{sql_file} {table_names([table_sql])[0]}"):
@@ -1819,10 +1819,10 @@ COMMIT;
         self.assertRegex(out, r"(?m)^    f8 binary_double DEFAULT 1e300D NULL,$")
         self.assertIn("1.5F, -1e300D, 1e300D, 'FLOAT8', TIMESTAMP '2026-01-01 08:00:00.123')", out)
 
-    def test_ruoyi_vue_pro(self):
+    def test_tycw(self):
         # 官方脚本没有数值类型的别名，各目标数据库的输出不受影响
         pattern = r"(?im)^\s*`\w+`\s+(?:int[1-48]|middleint|bool|boolean|float[48])\b"
-        for sql_file in ("ruoyi-vue-pro.sql", "quartz.sql"):
+        for sql_file in ("tycw.sql", "quartz.sql"):
             convertor = OracleConvertor(os.path.join(MYSQL_DIR, sql_file))
             for table_sql in convertor.original_table_script_list:
                 self.assertFalse(re.findall(pattern, table_sql), sql_file)
@@ -3880,8 +3880,8 @@ INSERT INTO `fms_subject` (`id`, `auxiliary_type_ids`, `currency_ids`) VALUES (1
 
 class ConvertorOfficialDumpTest(unittest.TestCase):
 
-    def test_ruoyi_vue_pro(self):
-        convertor = PostgreSQLConvertor(os.path.join(MYSQL_DIR, "ruoyi-vue-pro.sql"))
+    def test_tycw(self):
+        convertor = PostgreSQLConvertor(os.path.join(MYSQL_DIR, "tycw.sql"))
         names = table_names(convertor.table_script_list)
         self.assertEqual(48, len(names))
         self.assertEqual(len(names), len(set(names)))

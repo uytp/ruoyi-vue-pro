@@ -1,0 +1,2 @@
+com.tycw.framework.redis.config.TycwRedisAutoConfiguration
+com.tycw.framework.redis.config.TycwCacheAutoConfiguration

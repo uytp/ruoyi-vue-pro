@@ -1,10 +1,10 @@
 #!groovy
-// yudao-server 的 Jenkins 部署流水线：Maven 打包 Jar，再通过 SSH 部署到一台 Linux 服务器
+// tycw-server 的 Jenkins 部署流水线：Maven 打包 Jar，再通过 SSH 部署到一台 Linux 服务器
 //
-// 使用说明见《Jenkins 部署》文档：https://doc.iocoder.cn/deployment-jenkins/
+// 使用说明见《Jenkins 部署》文档：
 // 1. Jenkins 新建「Pipeline（流水线）」类型的 Job，选择「Pipeline script from SCM」，Script Path 填写 script/jenkins/Jenkinsfile
-// 2. Jenkins 中配置 Tools（jdk17、maven3），以及两个凭据（yudao-deploy-ssh、yudao-deploy-known-hosts）
-// 3. 服务器上提前创建 <DEPLOY_BASE_DIR>/yudao-server 目录，并放入运行时配置 app.env（数据库、Redis 的地址与密码）
+// 2. Jenkins 中配置 Tools（jdk17、maven3），以及两个凭据（tycw-deploy-ssh、tycw-deploy-known-hosts）
+// 3. 服务器上提前创建 <DEPLOY_BASE_DIR>/tycw-server 目录，并放入运行时配置 app.env（数据库、Redis 的地址与密码）
 
 // 在目标服务器上执行的脚本：Jenkins 通过 ssh 传入，用法为 bash -s -- <check|deploy> <部署根目录> <服务名> <默认端口>
 def REMOTE_SCRIPT = '''
@@ -228,7 +228,7 @@ pipeline {
         string(name: 'DEPLOY_HOST', defaultValue: '', trim: true, description: '目标服务器的 IP 或域名（必填）')
         string(name: 'DEPLOY_USER', defaultValue: 'root', trim: true, description: 'SSH 登录用户')
         string(name: 'DEPLOY_SSH_PORT', defaultValue: '22', trim: true, description: 'SSH 端口')
-        string(name: 'DEPLOY_BASE_DIR', defaultValue: '/work/projects', trim: true, description: '部署根目录，实际部署到 <DEPLOY_BASE_DIR>/yudao-server')
+        string(name: 'DEPLOY_BASE_DIR', defaultValue: '/work/projects', trim: true, description: '部署根目录，实际部署到 <DEPLOY_BASE_DIR>/tycw-server')
     }
 
     // 构建使用的 JDK、Maven，需要在 Jenkins 的 Tools 中配置同名工具。与 Jenkins 自身运行的 Java 版本无关
@@ -239,15 +239,15 @@ pipeline {
 
     environment {
         // 应用名称，同时是服务器上的目录名、Jar 包名
-        APP_NAME = 'yudao-server'
+        APP_NAME = 'tycw-server'
         // Maven 模块与 Jar 包路径
-        APP_MODULE = 'yudao-server'
-        APP_JAR = 'yudao-server/target/yudao-server.jar'
+        APP_MODULE = 'tycw-server'
+        APP_JAR = 'tycw-server/target/tycw-server.jar'
         // 服务端口，用于启动检查。app.env 中设置了 SERVER_PORT 时，以 SERVER_PORT 为准
         APP_PORT = '48080'
         // Jenkins 凭据 ID：SSH 私钥（SSH Username with private key）、known_hosts 文件（Secret file）
-        SSH_CREDENTIAL_ID = 'yudao-deploy-ssh'
-        KNOWN_HOSTS_CREDENTIAL_ID = 'yudao-deploy-known-hosts'
+        SSH_CREDENTIAL_ID = 'tycw-deploy-ssh'
+        KNOWN_HOSTS_CREDENTIAL_ID = 'tycw-deploy-known-hosts'
     }
 
     stages {

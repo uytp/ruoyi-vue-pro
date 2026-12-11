@@ -1,0 +1,175 @@
+package com.tycw.module.fms.dal.mysql.voucher;
+
+import com.tycw.module.fms.enums.voucher.FmsVoucherStatusEnum;
+import com.tycw.framework.mybatis.core.mapper.BaseMapperX;
+import com.tycw.framework.mybatis.core.query.LambdaQueryWrapperX;
+import com.tycw.framework.mybatis.core.query.MPJLambdaWrapperX;
+import com.tycw.module.fms.controller.admin.voucher.vo.FmsVoucherSubjectAmountVO;
+import com.tycw.module.fms.dal.dataobject.voucher.FmsVoucherEntryDO;
+import com.tycw.module.fms.dal.dataobject.voucher.FmsVoucherDO;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import org.apache.ibatis.annotations.Mapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * FMS 凭证分录 Mapper
+ *
+ * @author 通用财务
+ */
+@Mapper
+public interface FmsVoucherEntryMapper extends BaseMapperX<FmsVoucherEntryDO> {
+
+    /**
+     * 查询指定科目在期间内的分录（出纳日记账用，不含作废凭证），按凭证日期、凭证号、分录顺序排列
+     */
+    default List<FmsVoucherEntryDO> selectListBySubjectAndPeriod(Long accountSetId, Long subjectId,
+            LocalDateTime beginTime, LocalDateTime endTime) {
+        return selectJoinList(FmsVoucherEntryDO.class, new MPJLambdaWrapperX<FmsVoucherEntryDO>()
+                .selectAll(FmsVoucherEntryDO.class)
+                // voucherTime 不是分录表列，selectAll 不会带出，需显式映射（否则自动勾对的日期判断会全部跳过）
+                .selectAs("voucher_time", FmsVoucherEntryDO::getVoucherTime)
+                .innerJoin(FmsVoucherDO.class, FmsVoucherDO::getId, FmsVoucherEntryDO::getVoucherId)
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .eq(FmsVoucherEntryDO::getSubjectId, subjectId)
+                .ge(FmsVoucherDO::getVoucherTime, beginTime)
+                .lt(FmsVoucherDO::getVoucherTime, endTime)
+                .ne(FmsVoucherDO::getStatus, FmsVoucherStatusEnum.VOIDED.getStatus())
+                .orderByAsc(FmsVoucherDO::getVoucherTime)
+                .orderByAsc(FmsVoucherDO::getVoucherNumber)
+                .orderByAsc(FmsVoucherEntryDO::getSort));
+    }
+
+    /**
+     * 查询指定科目在日期之前的分录（用于计算期初余额，不含作废）
+     */
+    default List<FmsVoucherEntryDO> selectListBySubjectBefore(Long accountSetId, Long subjectId,
+            LocalDateTime beforeTime) {
+        return selectJoinList(FmsVoucherEntryDO.class, new MPJLambdaWrapperX<FmsVoucherEntryDO>()
+                .selectAll(FmsVoucherEntryDO.class)
+                .innerJoin(FmsVoucherDO.class, FmsVoucherDO::getId, FmsVoucherEntryDO::getVoucherId)
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .eq(FmsVoucherEntryDO::getSubjectId, subjectId)
+                .lt(FmsVoucherDO::getVoucherTime, beforeTime)
+                .ne(FmsVoucherDO::getStatus, FmsVoucherStatusEnum.VOIDED.getStatus()));
+    }
+
+    /**
+     * 按分录编号批量查询（限定账套）
+     */
+    default List<FmsVoucherEntryDO> selectListByIdsAndAccountSetId(Collection<Long> ids, Long accountSetId) {
+        return selectJoinList(FmsVoucherEntryDO.class, new MPJLambdaWrapperX<FmsVoucherEntryDO>()
+                .selectAll(FmsVoucherEntryDO.class)
+                .selectAs("voucher_time", FmsVoucherEntryDO::getVoucherTime)
+                .innerJoin(FmsVoucherDO.class, FmsVoucherDO::getId, FmsVoucherEntryDO::getVoucherId)
+                .in(FmsVoucherEntryDO::getId, ids)
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId));
+    }
+
+    default List<FmsVoucherEntryDO> selectListByVoucherId(Long voucherId) {
+        return selectList(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .eq(FmsVoucherEntryDO::getVoucherId, voucherId)
+                .orderByAsc(FmsVoucherEntryDO::getSort)
+                .orderByAsc(FmsVoucherEntryDO::getId));
+    }
+
+    default List<FmsVoucherEntryDO> selectListByVoucherIds(Collection<Long> voucherIds) {
+        return selectList(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .in(FmsVoucherEntryDO::getVoucherId, voucherIds)
+                .orderByAsc(FmsVoucherEntryDO::getVoucherId)
+                .orderByAsc(FmsVoucherEntryDO::getSort)
+                .orderByAsc(FmsVoucherEntryDO::getId));
+    }
+
+    default List<FmsVoucherEntryDO> selectListByAccountSetId(Long accountSetId) {
+        return selectList(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .orderByAsc(FmsVoucherEntryDO::getId));
+    }
+
+    default List<FmsVoucherEntryDO> selectListByAccountSetIdAndSubjectId(Long accountSetId, Long subjectId) {
+        return selectList(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .eq(FmsVoucherEntryDO::getSubjectId, subjectId)
+                .orderByAsc(FmsVoucherEntryDO::getId));
+    }
+
+    default List<FmsVoucherEntryDO> selectVoucherIdsByCondition(Long accountSetId, Collection<Long> subjectIds, String digest,
+                                                                BigDecimal minAmount, BigDecimal maxAmount) {
+        LambdaQueryWrapperX<FmsVoucherEntryDO> query = new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .inIfPresent(FmsVoucherEntryDO::getSubjectId, subjectIds)
+                .likeIfPresent(FmsVoucherEntryDO::getDigest, digest);
+        query.apply(minAmount != null, "(debit_amount + credit_amount) >= {0}", minAmount)
+                .apply(maxAmount != null, "(debit_amount + credit_amount) <= {0}", maxAmount);
+        query.select(FmsVoucherEntryDO::getVoucherId);
+        return selectList(query);
+    }
+
+    default void deleteByVoucherIds(Collection<Long> voucherIds) {
+        delete(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .in(FmsVoucherEntryDO::getVoucherId, voucherIds));
+    }
+
+    default Long selectCountByAccountSetIdAndSubjectIds(Long accountSetId, Collection<Long> subjectIds) {
+        return selectCount(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .in(FmsVoucherEntryDO::getSubjectId, subjectIds));
+    }
+
+    default Long selectQuantityCountByAccountSetIdAndSubjectIds(Long accountSetId, Collection<Long> subjectIds) {
+        return selectCount(new LambdaQueryWrapperX<FmsVoucherEntryDO>()
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .in(FmsVoucherEntryDO::getSubjectId, subjectIds)
+                .isNotNull(FmsVoucherEntryDO::getQuantity)
+                .ne(FmsVoucherEntryDO::getQuantity, BigDecimal.ZERO));
+    }
+
+    default void updateSubject(Long accountSetId, Long subjectId, FmsVoucherEntryDO updateObj) {
+        update(updateObj, new LambdaUpdateWrapper<FmsVoucherEntryDO>()
+                .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                .eq(FmsVoucherEntryDO::getSubjectId, subjectId));
+    }
+
+    default List<FmsVoucherSubjectAmountVO> selectSubjectAmountList(Long accountSetId,
+                                                                    LocalDateTime beginTime, LocalDateTime endTime,
+                                                                    Long voucherWordId, Integer minVoucherNumber, Integer maxVoucherNumber) {
+        return selectJoinList(FmsVoucherSubjectAmountVO.class,
+                new MPJLambdaWrapperX<FmsVoucherEntryDO>()
+                        .selectAs(FmsVoucherEntryDO::getSubjectId,
+                                FmsVoucherSubjectAmountVO::getSubjectId)
+                        .selectSum(FmsVoucherEntryDO::getDebitAmount,
+                                FmsVoucherSubjectAmountVO::getDebitAmount)
+                        .selectSum(FmsVoucherEntryDO::getCreditAmount,
+                                FmsVoucherSubjectAmountVO::getCreditAmount)
+                        .eq(FmsVoucherEntryDO::getAccountSetId, accountSetId)
+                        .eqIfPresent(FmsVoucherDO::getVoucherWordId, voucherWordId)
+                        .geIfPresent(FmsVoucherDO::getVoucherNumber, minVoucherNumber)
+                        .leIfPresent(FmsVoucherDO::getVoucherNumber, maxVoucherNumber)
+                        .ge(FmsVoucherDO::getVoucherTime, beginTime)
+                        .lt(FmsVoucherDO::getVoucherTime, endTime)
+                        .ne(FmsVoucherDO::getStatus, FmsVoucherStatusEnum.VOIDED.getStatus())
+                        .innerJoin(FmsVoucherDO.class, FmsVoucherDO::getId,
+                                FmsVoucherEntryDO::getVoucherId)
+                        .groupBy(FmsVoucherEntryDO::getSubjectId)
+                        .orderByAsc(FmsVoucherEntryDO::getSubjectId));
+    }
+
+    default List<FmsVoucherSubjectAmountVO> selectSubjectAmountListByVoucherIds(Collection<Long> voucherIds) {
+        return selectJoinList(FmsVoucherSubjectAmountVO.class,
+                new MPJLambdaWrapperX<FmsVoucherEntryDO>()
+                        .selectAs(FmsVoucherEntryDO::getSubjectId,
+                                FmsVoucherSubjectAmountVO::getSubjectId)
+                        .selectSum(FmsVoucherEntryDO::getDebitAmount,
+                                FmsVoucherSubjectAmountVO::getDebitAmount)
+                        .selectSum(FmsVoucherEntryDO::getCreditAmount,
+                                FmsVoucherSubjectAmountVO::getCreditAmount)
+                        .in(FmsVoucherEntryDO::getVoucherId, voucherIds)
+                        .groupBy(FmsVoucherEntryDO::getSubjectId)
+                        .orderByAsc(FmsVoucherEntryDO::getSubjectId));
+    }
+
+}

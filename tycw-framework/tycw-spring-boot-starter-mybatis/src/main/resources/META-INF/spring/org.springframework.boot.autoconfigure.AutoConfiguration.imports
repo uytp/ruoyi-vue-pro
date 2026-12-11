@@ -1,0 +1,3 @@
+com.tycw.framework.datasource.config.TycwDataSourceAutoConfiguration
+com.tycw.framework.mybatis.config.TycwMybatisAutoConfiguration
+com.tycw.framework.translate.config.TycwTranslateAutoConfiguration

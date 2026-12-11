@@ -1,0 +1,2 @@
+com.tycw.framework.datapermission.config.TycwDataPermissionAutoConfiguration
+com.tycw.framework.datapermission.config.TycwDeptDataPermissionAutoConfiguration

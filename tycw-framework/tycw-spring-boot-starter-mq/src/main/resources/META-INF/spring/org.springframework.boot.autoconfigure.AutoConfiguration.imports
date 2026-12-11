@@ -1,0 +1,3 @@
+com.tycw.framework.mq.redis.config.TycwRedisMQProducerAutoConfiguration
+com.tycw.framework.mq.redis.config.TycwRedisMQConsumerAutoConfiguration
+com.tycw.framework.mq.rabbitmq.config.TycwRabbitMQAutoConfiguration

@@ -6,20 +6,20 @@
 
 Seata Server 的启动、配置、验证及使用限制，请阅读项目文档《分布式事务》，本文只列出材料及分支适用范围：
 
-- 单体项目 ruoyi-vue-pro：<https://doc.iocoder.cn/distributed-transaction/>
-- 微服务项目 yudao-cloud：<https://cloud.iocoder.cn/distributed-transaction/>
+- 单体项目 tycw：<>
+- 微服务项目 tycw-cloud：<>
 
 ## 1. 材料清单
 
 | 文件 | 说明 | 目标位置 |
 | --- | --- | --- |
 | `sql/mysql/demo_seata.sql` | 创建 2 个演示库，各一张示例表 + `undo_log` 表 | 在 MySQL 中执行 |
-| `dependencies.xml` | Maven 依赖片段 | `yudao-module-system/pom.xml`（全局事务入口所在的模块，`yudao-server` 通过已有的模块依赖传递获得） |
-| `seata.yaml` | `seata_order`、`seata_account` 数据源，以及 Seata 客户端的配置片段 | 合并到 `yudao-server` 的 `application-{profile}.yaml`；`seata: false` 只追加到已经存在的数据源，没有 `slave` 时不要复制 `slave` 段 |
-| `src/main/java/.../system/seatademo/` | 订单 DO、Mapper、Service，以及全局事务入口 `DemoSeataTradeService` | `yudao-module-system/src/main/java` 的同名包 |
-| `src/main/java/.../infra/seatademo/` | 账户 DO、Mapper、Service | `yudao-module-infra/src/main/java` 的同名包 |
+| `dependencies.xml` | Maven 依赖片段 | `tycw-module-system/pom.xml`（全局事务入口所在的模块，`tycw-server` 通过已有的模块依赖传递获得） |
+| `seata.yaml` | `seata_order`、`seata_account` 数据源，以及 Seata 客户端的配置片段 | 合并到 `tycw-server` 的 `application-{profile}.yaml`；`seata: false` 只追加到已经存在的数据源，没有 `slave` 时不要复制 `slave` 段 |
+| `src/main/java/.../system/seatademo/` | 订单 DO、Mapper、Service，以及全局事务入口 `DemoSeataTradeService` | `tycw-module-system/src/main/java` 的同名包 |
+| `src/main/java/.../infra/seatademo/` | 账户 DO、Mapper、Service | `tycw-module-infra/src/main/java` 的同名包 |
 
-订单放在 `yudao-module-system`、账户放在 `yudao-module-infra`，是因为 `yudao-module-system` 已经依赖 `yudao-module-infra`，可以直接调用账户 Service；与微服务项目 yudao-cloud 中「`system-server` 发起、`infra-server` 参与」的示例保持一致。
+订单放在 `tycw-module-system`、账户放在 `tycw-module-infra`，是因为 `tycw-module-system` 已经依赖 `tycw-module-infra`，可以直接调用账户 Service；与微服务项目 tycw-cloud 中「`system-server` 发起、`infra-server` 参与」的示例保持一致。
 
 ## 2. 分支适用范围
 

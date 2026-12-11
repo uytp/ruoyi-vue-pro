@@ -1,2 +1,0 @@
-
-  通用财务 Application Version: ${yudao.info.version}

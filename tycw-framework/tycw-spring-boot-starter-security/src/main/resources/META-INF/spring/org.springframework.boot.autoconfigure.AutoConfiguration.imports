@@ -1,0 +1,3 @@
+com.tycw.framework.security.config.TycwSecurityAutoConfiguration
+com.tycw.framework.security.config.TycwWebSecurityConfigurerAdapter
+com.tycw.framework.operatelog.config.TycwOperateLogConfiguration

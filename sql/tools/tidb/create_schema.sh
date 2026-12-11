@@ -4,7 +4,7 @@ set -euo pipefail
 
 host="${TIDB_HOST:-tidb}"
 port="${TIDB_PORT:-4000}"
-database="${TIDB_DATABASE:-ruoyi-vue-pro}"
+database="${TIDB_DATABASE:-tycw}"
 password="${TIDB_PASSWORD:?TIDB_PASSWORD 未设置}"
 
 if [[ ! "${database}" =~ ^[A-Za-z0-9_-]+$ ]]; then
@@ -43,7 +43,7 @@ if ! "${client[@]}" -e "CREATE DATABASE \`${database}\` DEFAULT CHARACTER SET ut
     exit 1
 fi
 
-# 4. 按 ruoyi-vue-pro、quartz 的顺序导入 MySQL 脚本（mysql 客户端遇到错误会立即退出，失败时保留数据库，便于排查）
+# 4. 按 tycw、quartz 的顺序导入 MySQL 脚本（mysql 客户端遇到错误会立即退出，失败时保留数据库，便于排查）
 "${client[@]}" -D "${database}" < /tmp/schema.sql
 "${client[@]}" -D "${database}" < /tmp/quartz.sql
 

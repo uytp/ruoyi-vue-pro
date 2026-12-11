@@ -7,7 +7,7 @@ host="${HIGHGO_HOST:-highgo}"
 port="${HIGHGO_PORT:-5866}"
 user="${HIGHGO_USER:-highgo}"
 maintenance_db="${HIGHGO_MAINTENANCE_DB:-highgo}"
-database="${HIGHGO_DATABASE:-ruoyi-vue-pro}"
+database="${HIGHGO_DATABASE:-tycw}"
 export PGPASSWORD="${HIGHGO_PASSWORD:?HIGHGO_PASSWORD 未设置，请设置为瀚高数据库账号的实际密码}"
 export PGCONNECT_TIMEOUT=5
 export PGOPTIONS="-c client_min_messages=warning"
@@ -43,7 +43,7 @@ if ! "${client[@]}" -d "${maintenance_db}" -c "CREATE DATABASE \"${database}\";"
     exit 1
 fi
 
-# 4. 按 quartz、ruoyi-vue-pro 的顺序导入脚本（ON_ERROR_STOP 遇到错误立即退出，失败时保留数据库，便于排查）
+# 4. 按 quartz、tycw 的顺序导入脚本（ON_ERROR_STOP 遇到错误立即退出，失败时保留数据库，便于排查）
 "${client[@]}" -d "${database}" -f /tmp/quartz.sql
 "${client[@]}" -d "${database}" -f /tmp/schema.sql
 

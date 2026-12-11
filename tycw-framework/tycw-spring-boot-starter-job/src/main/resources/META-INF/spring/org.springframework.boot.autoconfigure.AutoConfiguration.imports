@@ -1,0 +1,2 @@
+com.tycw.framework.quartz.config.TycwQuartzAutoConfiguration
+com.tycw.framework.quartz.config.TycwAsyncAutoConfiguration

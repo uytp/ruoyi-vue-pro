@@ -4,11 +4,11 @@
 
     使用时，将下面的 <dependency> 复制到【包含 @GlobalTransactional 等 Seata 代码】的模块的 pom.xml 的 <dependencies> 中，
     保证该模块编译时能引用 Seata 的类，运行时也能通过模块依赖传递给最终启动的模块：
-      - 单体项目：yudao-module-system/pom.xml。示例的全局事务入口 DemoSeataTradeService 在该模块中，
-        yudao-server 已经依赖 yudao-module-system，会传递获得这些依赖；只加在 yudao-server/pom.xml 时，yudao-module-system 编译失败。
-        账户示例所在的 yudao-module-infra 不直接引用 Seata 的类，不需要添加
+      - 单体项目：tycw-module-system/pom.xml。示例的全局事务入口 DemoSeataTradeService 在该模块中，
+        tycw-server 已经依赖 tycw-module-system，会传递获得这些依赖；只加在 tycw-server/pom.xml 时，tycw-module-system 编译失败。
+        账户示例所在的 tycw-module-infra 不直接引用 Seata 的类，不需要添加
       - 微服务项目：参与全局事务的每个服务的 pom.xml（它们既是编译模块，也是最终启动的模块），示例是
-        yudao-module-system/yudao-module-system-server/pom.xml（发起方）、yudao-module-infra/yudao-module-infra-server/pom.xml（参与方）
+        tycw-module-system/tycw-module-system-server/pom.xml（发起方）、tycw-module-infra/tycw-module-infra-server/pom.xml（参与方）
 
     三个分支（master、master-jdk17、master-jdk25）复制同样的内容，不需要按分支选择。
     除 Seata 外的依赖都不写版本号，继续由项目的 Spring Boot BOM 管理。

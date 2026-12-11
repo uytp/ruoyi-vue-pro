@@ -1,19 +1,19 @@
 # encoding=utf8
-"""芋道系统数据库迁移工具
+"""通用财务系统数据库迁移工具
 
 Author: dhb52 (https://gitee.com/dhb52)
 
 pip install simple-ddl-parser
 
 or with uv
-uv run --with simple-ddl-parser convertor.py postgres ../mysql/ruoyi-vue-pro.sql > ../postgresql/ruoyi-vue-pro.sql
-uv run --with simple-ddl-parser convertor.py sqlserver ../mysql/ruoyi-vue-pro.sql > ../sqlserver/ruoyi-vue-pro.sql
-uv run --with simple-ddl-parser convertor.py kingbase ../mysql/ruoyi-vue-pro.sql > ../kingbase/ruoyi-vue-pro.sql
-uv run --with simple-ddl-parser convertor.py opengauss ../mysql/ruoyi-vue-pro.sql > ../opengauss/ruoyi-vue-pro.sql
-uv run --with simple-ddl-parser convertor.py highgo ../mysql/ruoyi-vue-pro.sql > ../highgo/ruoyi-vue-pro.sql
-uv run --with simple-ddl-parser convertor.py oracle ../mysql/ruoyi-vue-pro.sql > ../oracle/ruoyi-vue-pro.sql
-uv run --with simple-ddl-parser convertor.py dm8 ../mysql/ruoyi-vue-pro.sql > ../dm/ruoyi-vue-pro-dm8.sql
-uv run --with simple-ddl-parser convertor.py oceanbase ../mysql/ruoyi-vue-pro.sql > ../oceanbase/ruoyi-vue-pro.sql
+uv run --with simple-ddl-parser convertor.py postgres ../mysql/tycw.sql > ../postgresql/tycw.sql
+uv run --with simple-ddl-parser convertor.py sqlserver ../mysql/tycw.sql > ../sqlserver/tycw.sql
+uv run --with simple-ddl-parser convertor.py kingbase ../mysql/tycw.sql > ../kingbase/tycw.sql
+uv run --with simple-ddl-parser convertor.py opengauss ../mysql/tycw.sql > ../opengauss/tycw.sql
+uv run --with simple-ddl-parser convertor.py highgo ../mysql/tycw.sql > ../highgo/tycw.sql
+uv run --with simple-ddl-parser convertor.py oracle ../mysql/tycw.sql > ../oracle/tycw.sql
+uv run --with simple-ddl-parser convertor.py dm8 ../mysql/tycw.sql > ../dm/tycw-dm8.sql
+uv run --with simple-ddl-parser convertor.py oceanbase ../mysql/tycw.sql > ../oceanbase/tycw.sql
 """
 
 import argparse
@@ -31,7 +31,7 @@ from simple_ddl_parser import DDLParser
 sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf-8', buffering=1)
 
 PREAMBLE = """/*
- Yudao Database Transfer Tool
+ Tycw Database Transfer Tool
 
  Source Server Type    : MySQL
 
@@ -68,9 +68,9 @@ NUMBER_LITERAL_PATTERN = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
 LEADING_DOT_DEFAULT_PATTERN = re.compile(
     r"(?<![\w$])(DEFAULT\s+)([+-]?\.\d+(?:[eE][+-]?\d+)?)(?![\w.]|\s*[-+*/%^|&])", flags=re.IGNORECASE)
 # 解析前替换以小数点开头的数值默认值的占位标识，{0} 为序号
-DEFAULT_NUMBER_PLACEHOLDER = "yudao_default_number_{0}"
+DEFAULT_NUMBER_PLACEHOLDER = "tycw_default_number_{0}"
 # 解析前替换字符串默认值的占位标识，{0} 为序号
-DEFAULT_STRING_PLACEHOLDER = "yudao_default_string_{0}"
+DEFAULT_STRING_PLACEHOLDER = "tycw_default_string_{0}"
 # 单引号字符串之前紧邻的前缀：N、n（国家字符集），x、X（十六进制），b、B（位值）；或 _ 开头的字符集引导符，
 # 与字符串之间可有空白，例如 _utf8mb4'a'、_utf8mb4 'a'；含义与是否支持见 decode_mysql_literal
 STRING_PREFIX = r"[nNxXbB]|_[A-Za-z0-9_]+\s*"
@@ -818,7 +818,7 @@ def table_options_end(table_sql: str, start: int) -> int:
 def table_scripts(content: str) -> List[str]:
     """获得真实的 CREATE TABLE 语句，不包括 INSERT 数据、注释中的建表文本
 
-    相关 issue：https://github.com/YunaiV/ruoyi-vue-pro/issues/1273
+    相关 issue：
     """
     return [statement for statement in split_statements(content) if CREATE_TABLE_PATTERN.match(statement)]
 
@@ -894,7 +894,7 @@ def clean(content: str) -> str:
     content = re.sub(r" COLLATE \w+", "", content)
     # 移除索引字段的前缀长度定义，例如: `name`(32) -> `name`
     # 移除索引定义上的 USING BTREE COMMENT 部分
-    # 相关 issue：https://t.zsxq.com/96IFc 、https://t.zsxq.com/rC3A3
+    # 相关 issue： 、
     content = re.sub(r'`([^`]+)`\(\d+\)', r'`\1`', content)
     content = re.sub(r'\s+USING\s+BTREE\s+COMMENT\s+\'[^\']+\'', '', content)
     # ENGINE 等表选项已由 ddl_comments 按词法单元去掉，不再按全文正则删除（会截断字符串中 ENGINE 样式的数据）
@@ -1661,7 +1661,7 @@ class PostgreSQLConvertor(Convertor):
         if type == "date":
             return "date"
         if type == "json":
-            # JSON 字段由 MyBatis TypeHandler 以 JDBC 字符串读写；查询时再按需转换为 jsonb，参见 https://t.zsxq.com/MUMCK
+            # JSON 字段由 MyBatis TypeHandler 以 JDBC 字符串读写；查询时再按需转换为 jsonb，参见 
             return "text"
         if type == "time":
             return "time"
@@ -1818,7 +1818,7 @@ class OracleConvertor(Convertor):
     float_types = {"float": "binary_float", "double": "binary_double"}
     # binary_float、binary_double 的字面量后缀：带后缀的数值直接按 IEEE 浮点数解析，不先按 number 解析
     float_literal_suffixes = {"binary_float": "F", "binary_double": "D"}
-    # Oracle 12.2 以下（或 COMPATIBLE < 12.2）标识符最长 30 字节，超出会报 ORA-00972。相关案例：https://t.zsxq.com/tbf3q
+    # Oracle 12.2 以下（或 COMPATIBLE < 12.2）标识符最长 30 字节，超出会报 ORA-00972。相关案例：
     max_identifier_length = 30
     # AL32UTF8、MAX_STRING_SIZE = STANDARD 时 varchar2 最长 4000 字节，即 1000 个 4 字节字符；更长的无索引 varchar 改用 clob
     max_varchar_length = 1000
@@ -1899,7 +1899,7 @@ class OracleConvertor(Convertor):
         if numeric:
             return numeric
         if type == "varchar":
-            # MySQL varchar(n) 按字符计算长度，Oracle 默认按字节，所以显式使用 CHAR 语义。相关案例：https://t.zsxq.com/tbf3q
+            # MySQL varchar(n) 按字符计算长度，Oracle 默认按字节，所以显式使用 CHAR 语义。相关案例：
             # 超过 max_varchar_length 个字符时改用 clob，不截断长度；有索引的列明确失败，见 register_string_columns
             return f"varchar2({size} char)" if size <= self.max_varchar_length else self.long_string_type
         if type == "char":
@@ -2565,7 +2565,7 @@ class HighGoConvertor(PostgreSQLConvertor):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="芋道系统数据库转换工具")
+    parser = argparse.ArgumentParser(description="通用财务系统数据库转换工具")
     parser.add_argument(
         "type",
         type=str,
@@ -2577,7 +2577,7 @@ def main():
         type=str,
         help="源数据库脚本路径",
         nargs="?",
-        default="../mysql/ruoyi-vue-pro.sql"
+        default="../mysql/tycw.sql"
     )
     args = parser.parse_args()
 
