@@ -23,7 +23,7 @@ with zipfile.ZipFile(os.path.join(ROOT, "downloads", "nginx.zip")) as z:
 ng = glob.glob(os.path.join(OUT, "runtime", "nginx-*"))[0]
 os.rename(ng, os.path.join(OUT, "runtime", "nginx"))
 shutil.rmtree(os.path.join(OUT, "runtime", "nginx", "html"))
-cp(os.path.join(ROOT, "src", "yudao-ui-admin-vue3", "dist-prod"), "runtime\\nginx\\html")
+cp(os.path.join(ROOT, "src", "tycw-ui", "dist-prod"), "runtime\\nginx\\html")
 open(os.path.join(OUT, "runtime", "nginx", "conf", "nginx.conf"), "w", encoding="utf-8").write(r"""worker_processes 1;
 events { worker_connections 1024; }
 http {
@@ -51,7 +51,7 @@ http {
 
 # app + db
 os.makedirs(os.path.join(OUT, "app"))
-shutil.copy(os.path.join(ROOT, "src", "ruoyi-vue-pro", "yudao-server", "target", "yudao-server.jar"), os.path.join(OUT, "app", "server.jar"))
+shutil.copy(os.path.join(ROOT, "src", "tycw-server", "tycw-server", "target", "tycw-server.jar"), os.path.join(OUT, "app", "server.jar"))
 os.makedirs(os.path.join(OUT, "db"))
 shutil.copy(os.path.join(ROOT, "downloads", "fms-db.sql"), os.path.join(OUT, "db", "init.sql"))
 for d in ("data", "logs"):
