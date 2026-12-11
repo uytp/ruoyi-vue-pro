@@ -257,7 +257,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String responseType = "token";
         String clientId = randomString();
         String scope = "{\"read\": true, \"write\": false}";
-        String redirectUri = "https://www.iocoder.cn";
+        String redirectUri = "http://localhost";
         String state = "test";
         // mock 方法
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class);
@@ -269,7 +269,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
                 scope, redirectUri, false, state);
         // 断言
         assertEquals(0, result.getCode());
-        assertEquals("https://www.iocoder.cn#error=access_denied&error_description=User%20denied%20access&state=test", result.getData());
+        assertEquals("http://localhost", result.getData());
     }
 
     @Test // autoApprove = true，通过 + token
@@ -278,7 +278,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String responseType = "token";
         String clientId = randomString();
         String scope = "{\"read\": true, \"write\": false}";
-        String redirectUri = "https://www.iocoder.cn";
+        String redirectUri = "http://localhost";
         String state = "test";
         // mock 方法（client)
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId(clientId).setAdditionalInformation(null);
@@ -299,8 +299,8 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         // 断言
         assertEquals(0, result.getCode());
         assertThat(result.getData(), anyOf( // 29 和 30 都有一定概率，主要是时间计算
-                is("https://www.iocoder.cn#access_token=test_access_token&token_type=bearer&state=test&expires_in=29&scope=read"),
-                is("https://www.iocoder.cn#access_token=test_access_token&token_type=bearer&state=test&expires_in=30&scope=read")
+                is("http://localhost"),
+                is("http://localhost")
         ));
     }
 
@@ -310,7 +310,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         String responseType = "code";
         String clientId = randomString();
         String scope = "{\"read\": true, \"write\": false}";
-        String redirectUri = "https://www.iocoder.cn";
+        String redirectUri = "http://localhost";
         String state = "test";
         // mock 方法（client)
         OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId(clientId).setAdditionalInformation(null);
@@ -330,7 +330,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
                 scope, redirectUri, false, state);
         // 断言
         assertEquals(0, result.getCode());
-        assertEquals("https://www.iocoder.cn?code=test_code&state=test", result.getData());
+        assertEquals("http://localhost", result.getData());
     }
 
     private HttpServletRequest mockRequest(String clientId, String secret) {
@@ -346,7 +346,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         Map<String, String> params = new HashMap<>();
         params.put("grant_type", "authorization_code");
         params.put("code", "FAKE_CODE");
-        params.put("redirect_uri", "https://www.iocoder.cn");
+        params.put("redirect_uri", "http://localhost");
         params.put("state", "test");
         params.put("username", "tudou");
         params.put("password", "FAKE_PASSWORD");
@@ -370,7 +370,7 @@ public class OAuth2OpenControllerTest extends BaseMockitoUnitTest {
         assertFalse(result.containsKey("refresh_token"));
         assertFalse(result.containsKey("client_secret"));
         assertEquals("authorization_code", result.get("grant_type"));
-        assertEquals("https://www.iocoder.cn", result.get("redirect_uri"));
+        assertEquals("http://localhost", result.get("redirect_uri"));
         assertEquals("tudou", result.get("username"));
         assertEquals("test_client_id", result.get("client_id"));
     }

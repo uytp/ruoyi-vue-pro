@@ -13,7 +13,7 @@ import org.hibernate.validator.constraints.URL;
 @Data
 public class UserProfileUpdateReqVO {
 
-    @Schema(description = "用户昵称", example = "芋艿")
+    @Schema(description = "用户昵称", example = "管理员")
     @Size(max = 30, message = "用户昵称长度不能超过 30 个字符")
     private String nickname;
 
@@ -29,7 +29,7 @@ public class UserProfileUpdateReqVO {
     @Schema(description = "用户性别，参见 SexEnum 枚举类", example = "1")
     private Integer sex;
 
-    @Schema(description = "角色头像", example = "https://www.iocoder.cn/1.png")
+    @Schema(description = "角色头像", example = "http://localhost")
     @URL(message = "头像地址格式不正确")
     private String avatar;
 

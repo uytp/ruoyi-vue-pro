@@ -113,7 +113,7 @@ public class RandomUtils {
     }
 
     public static String randomURL() {
-        return "https://www.iocoder.cn/" + randomString();
+        return "http://localhost" + randomString();
     }
 
     @SafeVarargs

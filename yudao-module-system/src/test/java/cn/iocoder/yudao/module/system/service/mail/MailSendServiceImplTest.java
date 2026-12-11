@@ -185,7 +185,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
     public void testSendSingleMail_plainTextTitle() {
         // 准备参数
         String templateCode = RandomUtils.randomString();
-        Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("shop", "芋道 <商城>").build();
+        Map<String, Object> templateParams = MapUtil.<String, Object>builder().put("shop", "通用财务 <商城>").build();
         Collection<String> toMails = Lists.newArrayList("admin@test.com");
 
         // mock MailTemplateService 的方法
@@ -211,7 +211,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
         mailSendService.sendSingleMail(toMails, null, null, null, null, templateCode, templateParams, (File[]) null);
         // 断言：MQ 消息中的标题完整保留 &、尖括号，参数被替换；
         // 实体按原有替换链反转义：&amp;lt; 还原为 <，&nbsp; 为 ASCII 空格，&amp;amp; 只还原一次为 &amp;
-        String expectedTitle = "【芋道 <商城>】研发 & 运维 & 测试 <待发货> <急> &amp;";
+        String expectedTitle = "【通用财务 <商城>】研发 & 运维 & 测试 <待发货> <急> &amp;";
         ArgumentCaptor<String> titleCaptor = ArgumentCaptor.forClass(String.class);
         verify(mailProducer).sendMailSendMessage(eq(mailLogId), any(), any(), any(),
                 eq(account.getId()), eq(template.getNickname()), titleCaptor.capture(), eq(content), isNull());
@@ -335,7 +335,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
     public void testDoSendMail_success() {
         try (final MockedStatic<MailUtil> mailUtilMock = mockStatic(MailUtil.class)) {
             // 准备参数
-            MailSendMessage message = randomPojo(MailSendMessage.class, o -> o.setNickname("芋艿"));
+            MailSendMessage message = randomPojo(MailSendMessage.class, o -> o.setNickname("管理员"));
             // mock 方法（获得邮箱账号）
             MailAccountDO account = randomPojo(MailAccountDO.class, o -> o.setMail("7685@qq.com").setTimeout(10000));
             when(mailAccountService.getMailAccountFromCache(eq(message.getAccountId())))
@@ -345,7 +345,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
             String messageId = randomString();
             mailUtilMock.when(() -> MailUtil.send(
                     argThat(mailAccount -> {
-                        assertEquals("芋艿 <7685@qq.com>", mailAccount.getFrom());
+                        assertEquals("管理员 <7685@qq.com>", mailAccount.getFrom());
                         assertTrue(mailAccount.isAuth());
                         assertEquals(account.getUsername(), mailAccount.getUser());
                         assertArrayEquals(account.getPassword().toCharArray(), mailAccount.getPass());
@@ -369,7 +369,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
     public void testDoSendMail_exception() {
         try (MockedStatic<MailUtil> mailUtilMock = mockStatic(MailUtil.class)) {
             // 准备参数
-            MailSendMessage message = randomPojo(MailSendMessage.class, o -> o.setNickname("芋艿"));
+            MailSendMessage message = randomPojo(MailSendMessage.class, o -> o.setNickname("管理员"));
             // mock 方法（获得邮箱账号）
             MailAccountDO account = randomPojo(MailAccountDO.class, o -> o.setMail("7685@qq.com").setTimeout(0));
             when(mailAccountService.getMailAccountFromCache(eq(message.getAccountId())))
@@ -378,7 +378,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
             // mock 方法（发送邮件）
             Exception e = new NullPointerException("啦啦啦");
             mailUtilMock.when(() -> MailUtil.send(argThat(mailAccount -> {
-                        assertEquals("芋艿 <7685@qq.com>", mailAccount.getFrom());
+                        assertEquals("管理员 <7685@qq.com>", mailAccount.getFrom());
                         assertTrue(mailAccount.isAuth());
                         assertEquals(account.getUsername(), mailAccount.getUser());
                         assertArrayEquals(account.getPassword().toCharArray(), mailAccount.getPass());
@@ -461,7 +461,7 @@ public class MailSendServiceImplTest extends BaseMockitoUnitTest {
     };
 
     private MailSendMessage mockLocalMailAccount(int port, int timeout) {
-        MailSendMessage message = randomPojo(MailSendMessage.class, o -> o.setNickname("芋艿")
+        MailSendMessage message = randomPojo(MailSendMessage.class, o -> o.setNickname("管理员")
                 .setToMails(Lists.newArrayList("to@example.com")).setCcMails(Collections.emptyList())
                 .setBccMails(Collections.emptyList()).setAttachments(new File[0]));
         MailAccountDO account = randomPojo(MailAccountDO.class, o -> o.setMail("from@example.com")

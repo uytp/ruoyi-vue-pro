@@ -35,7 +35,7 @@ public class S3FileClientStreamTest {
     public void setUp() {
         // 不建立真实连接：公开访问不需要签名，只注入 SDK 客户端
         S3FileClientConfig config = new S3FileClientConfig();
-        config.setDomain("https://static.iocoder.cn");
+        config.setDomain("http://localhost");
         config.setBucket("test");
         config.setEnablePublicAccess(true);
         fileClient = new S3FileClient(0L, config);
@@ -65,7 +65,7 @@ public class S3FileClientStreamTest {
         String url = fileClient.upload(new ByteArrayInputStream(content), content.length, "docs/a.txt", "text/plain");
 
         // 断言：按实际长度上传完整内容，不走字节数组上传
-        assertEquals("https://static.iocoder.cn/docs/a.txt", url);
+        assertEquals("http://localhost", url);
         assertArrayEquals(content, uploaded.get());
         assertEquals(content.length, requestRef.get().contentLength());
         assertEquals("text/plain", requestRef.get().contentType());

@@ -376,7 +376,7 @@ public class CodegenEngineCollectionTest extends CodegenEngineAbstractTest {
         CodegenTableDO table = new CodegenTableDO().setId(1L).setScene(CodegenSceneEnum.ADMIN.getScene())
                 .setTableName("infra_codegen_collection").setTableComment("代码生成集合字段测试表")
                 .setModuleName("infra").setBusinessName("collectiontest")
-                .setClassName("InfraCodegenCollection").setClassComment("集合字段测试").setAuthor("芋道源码")
+                .setClassName("InfraCodegenCollection").setClassComment("集合字段测试").setAuthor("通用财务")
                 .setFrontType(CodegenFrontTypeEnum.VUE3_VBEN5_ANTD_GENERAL.getType())
                 .setTemplateType(CodegenTemplateTypeEnum.ONE.getType());
 

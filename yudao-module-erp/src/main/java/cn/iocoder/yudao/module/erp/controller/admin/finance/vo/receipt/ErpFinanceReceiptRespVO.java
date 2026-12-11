@@ -69,9 +69,9 @@ public class ErpFinanceReceiptRespVO {
     @ExcelProperty("备注")
     private String remark;
 
-    @Schema(description = "创建人", example = "芋道")
+    @Schema(description = "创建人", example = "通用财务")
     private String creator;
-    @Schema(description = "创建人名称", example = "芋道")
+    @Schema(description = "创建人名称", example = "通用财务")
     @ExcelProperty("创建人")
     private String creatorName;
 

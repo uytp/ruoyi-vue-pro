@@ -195,7 +195,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
             byte[] content;
             try (Workbook workbook = "xls".equals(extension) ? new HSSFWorkbook() : new XSSFWorkbook();
                  ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-                workbook.createSheet("用户").createRow(0).createCell(0).setCellValue("芋道源码");
+                workbook.createSheet("用户").createRow(0).createCell(0).setCellValue("通用财务");
                 workbook.write(outputStream);
                 content = outputStream.toByteArray();
             }
@@ -556,7 +556,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         FileCreateReqVO reqVO = randomPojo(FileCreateReqVO.class, o -> {
             o.setPath("avatar/test.jpg");
             o.setName("test.jpg");
-            o.setUrl("https://www.iocoder.cn/test.jpg?token=123");
+            o.setUrl("http://localhost");
         });
 
         // 调用
@@ -566,7 +566,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         FileDO file = fileMapper.selectById(fileId);
         assertEquals("avatar/test.jpg", file.getPath());
         assertEquals("test.jpg", file.getName());
-        assertEquals("https://www.iocoder.cn/test.jpg", file.getUrl());
+        assertEquals("http://localhost", file.getUrl());
         assertEquals("image/jpeg", file.getType());
     }
 
@@ -596,7 +596,7 @@ public class FileServiceImplTest extends BaseDbUnitTest {
         FileCreateReqVO reqVO = randomPojo(FileCreateReqVO.class, o -> {
             o.setPath("iot/ota/firmware.bin");
             o.setName("FIRMWARE.BIN");
-            o.setUrl("https://www.iocoder.cn/iot/ota/firmware.bin");
+            o.setUrl("http://localhost");
             o.setType("text/html"); // 不信任客户端传入的 type
         });
 
@@ -879,14 +879,14 @@ public class FileServiceImplTest extends BaseDbUnitTest {
                 argThat(path -> path.matches("\\d{8}/\\d+/大文件\\.jpg")), eq("image/jpeg"))).thenAnswer(invocation -> {
             readBeforeUpload.set(readCount.get());
             uploaded.set(invocation.<InputStream>getArgument(0).readAllBytes());
-            return "https://www.iocoder.cn/大文件.jpg";
+            return "http://localhost";
         });
 
         // 调用
         String url = fileService.createFile(source, content.length, "大文件.jpg", null, "text/plain");
 
         // 断言：上传前只读取了有限的头部，上传内容完整且头部未丢失；不走字节数组上传
-        assertEquals("https://www.iocoder.cn/大文件.jpg", url);
+        assertEquals("http://localhost", url);
         assertTrue(readBeforeUpload.get() < content.length / 2, "上传前不应整体读取文件：" + readBeforeUpload.get());
         assertArrayEquals(content, uploaded.get());
         verify(client, never()).upload(any(byte[].class), anyString(), anyString());
@@ -910,14 +910,14 @@ public class FileServiceImplTest extends BaseDbUnitTest {
                 "\\d{8}/\\d+/6318848e882d8a7e7e82789d87608f684ee52d41966bfc8cad3ce15aad2b970e\\.jpg")),
                 eq("image/jpeg"))).thenAnswer(invocation -> {
             uploaded.set(invocation.<InputStream>getArgument(0).readAllBytes());
-            return "https://www.iocoder.cn/sha256.jpg";
+            return "http://localhost";
         });
 
         // 调用：与字节数组入口一致，name 为空时按内容摘要命名
         String url = fileService.createFile(new ByteArrayInputStream(content), content.length, null, null, null);
 
         // 断言
-        assertEquals("https://www.iocoder.cn/sha256.jpg", url);
+        assertEquals("http://localhost", url);
         assertArrayEquals(content, uploaded.get());
         assertEquals(content.length, fileMapper.selectOne(FileDO::getUrl, url).getSize());
     }

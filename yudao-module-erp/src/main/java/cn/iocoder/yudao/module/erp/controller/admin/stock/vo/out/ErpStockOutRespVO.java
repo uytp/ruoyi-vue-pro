@@ -28,7 +28,7 @@ public class ErpStockOutRespVO {
 
     @Schema(description = "客户编号", example = "3113")
     private Long customerId;
-    @Schema(description = "客户名称", example = "芋道")
+    @Schema(description = "客户名称", example = "通用财务")
     @ExcelProperty("客户名称")
     private String customerName;
 
@@ -53,12 +53,12 @@ public class ErpStockOutRespVO {
     @ExcelProperty("备注")
     private String remark;
 
-    @Schema(description = "附件 URL", example = "https://www.iocoder.cn/1.doc")
+    @Schema(description = "附件 URL", example = "http://localhost")
     private String fileUrl;
 
-    @Schema(description = "创建人", example = "芋道")
+    @Schema(description = "创建人", example = "通用财务")
     private String creator;
-    @Schema(description = "创建人名称", example = "芋道")
+    @Schema(description = "创建人名称", example = "通用财务")
     private String creatorName;
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)

@@ -227,25 +227,25 @@ public class OAuth2ClientServiceImplTest extends BaseDbUnitTest {
             // mock 方法
             OAuth2ClientDO client = randomPojo(OAuth2ClientDO.class).setClientId("default")
                     .setStatus(CommonStatusEnum.ENABLE.getStatus())
-                    .setRedirectUris(Arrays.asList("https://sso.iocoder.cn", "https://www.iocoder.cn/callback"));
+                    .setRedirectUris(Arrays.asList("http://localhost", "http://localhost"));
             oauth2ClientMapper.insert(client);
 
             // 成功调用：与注册的回调地址完全一致
             assertPojoEquals(client, oauth2ClientService.validOAuthClientFromCache("default",
-                    null, null, null, "https://sso.iocoder.cn"));
+                    null, null, null, "http://localhost"));
             assertPojoEquals(client, oauth2ClientService.validOAuthClientFromCache("default",
-                    null, null, null, "https://www.iocoder.cn/callback"));
+                    null, null, null, "http://localhost"));
             // 失败调用：host 前缀、userinfo、端口、路径、query、fragment 等混淆
             for (String redirectUri : Arrays.asList(
-                    "https://sso.iocoder.cn.evil.com",
-                    "https://sso.iocoder.cn@evil.com",
-                    "https://sso.iocoder.cn:8443",
-                    "https://sso.iocoder.cn/",
-                    "https://sso.iocoder.cn/evil",
-                    "https://www.iocoder.cn/callback/../evil",
-                    "https://www.iocoder.cn/callbackx",
-                    "https://www.iocoder.cn/callback?next=https://evil.com",
-                    "https://www.iocoder.cn/callback#evil",
+                    "http://localhost",
+                    "http://localhost@evil.com",
+                    "http://localhost:8443",
+                    "http://localhost",
+                    "http://localhost",
+                    "http://localhost",
+                    "http://localhost",
+                    "http://localhost://evil.com",
+                    "http://localhost",
                     "HTTPS://WWW.IOCODER.CN/callback")) {
                 assertServiceException(() -> oauth2ClientService.validOAuthClientFromCache("default",
                         null, null, null, redirectUri), OAUTH2_CLIENT_REDIRECT_URI_NOT_MATCH, redirectUri);

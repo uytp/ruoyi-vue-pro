@@ -32,7 +32,7 @@ public class S3FileClientTest {
     public void testPresignGetUrl_publicAccess_encodeUrlPath() {
         // 准备参数
         S3FileClientConfig config = new S3FileClientConfig();
-        config.setDomain("https://static.iocoder.cn");
+        config.setDomain("http://localhost");
         config.setEnablePublicAccess(true);
         S3FileClient client = new S3FileClient(0L, config);
 
@@ -40,22 +40,22 @@ public class S3FileClientTest {
         String result = client.presignGetUrl("avatar/中文 100%+文件.jpg", 300);
 
         // 断言
-        assertEquals("https://static.iocoder.cn/avatar/%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.jpg", result);
+        assertEquals("http://localhost+%E6%96%87%E4%BB%B6.jpg", result);
     }
 
     @Test
     public void testPresignGetUrl_publicAccess_decodeDomainUrl() {
         // 准备参数
         S3FileClientConfig config = new S3FileClientConfig();
-        config.setDomain("https://static.iocoder.cn");
+        config.setDomain("http://localhost");
         config.setEnablePublicAccess(true);
         S3FileClient client = new S3FileClient(0L, config);
 
         // 调用
-        String result = client.presignGetUrl("https://static.iocoder.cn/avatar/%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.jpg?token=1", 300);
+        String result = client.presignGetUrl("http://localhost+%E6%96%87%E4%BB%B6.jpg?token=1", 300);
 
         // 断言
-        assertEquals("https://static.iocoder.cn/avatar/%E4%B8%AD%E6%96%87%20100%25+%E6%96%87%E4%BB%B6.jpg", result);
+        assertEquals("http://localhost+%E6%96%87%E4%BB%B6.jpg", result);
     }
 
     @Test
@@ -269,7 +269,7 @@ public class S3FileClientTest {
         config.setAccessKey("b7yvuhBSAGjmtPhMFcn9iMOxUOY_I06cA_p0ZUx8");
         config.setAccessSecret("kXM1l5ia1RvSX3QaOEcwI3RLz3Y2rmNszWonKZtP");
         config.setBucket("ruoyi-vue-pro");
-        config.setDomain("http://test.yudao.iocoder.cn"); // 如果有自定义域名，则可以设置。http://static.yudao.iocoder.cn
+        config.setDomain("http://localhost"); // 如果有自定义域名，则可以设置。http://static.yudao.iocoder.cn
         config.setEnablePathStyleAccess(false);
         // 默认上海的 endpoint
         config.setEndpoint("s3-cn-south-1.qiniucs.com");

@@ -19,9 +19,9 @@ public class JsonUtilsTest {
         assertNotNull(array);
         assertTrue(array.isArray());
         assertEquals("a", array.get(0).asText());
-        JsonNode object = JsonUtils.parseTreeQuietly(" {\"name\": \"芋道\"} ");
+        JsonNode object = JsonUtils.parseTreeQuietly(" {\"name\": \"通用财务\"} ");
         assertNotNull(object);
-        assertEquals("芋道", object.get("name").asText());
+        assertEquals("通用财务", object.get("name").asText());
         // 调用，并断言：为空时返回 null
         assertNull(JsonUtils.parseTreeQuietly(null));
         assertNull(JsonUtils.parseTreeQuietly(""));
