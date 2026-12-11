@@ -78,6 +78,7 @@ open(os.path.join(OUT, "使用说明.txt"), "w", encoding="utf-8").write("""通�
 故障日志在 logs 文件夹。
 """)
 
+shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "THIRD_PARTY_LICENSES.txt"), os.path.join(OUT, "THIRD_PARTY_LICENSES.txt"))
 print("zipping...")
 zp = os.path.join(ROOT, "release", "TongYongCaiWu.zip")
 if os.path.exists(zp):
