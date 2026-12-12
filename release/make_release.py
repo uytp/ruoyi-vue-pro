@@ -52,6 +52,7 @@ http {
 # app + db
 os.makedirs(os.path.join(OUT, "app"))
 shutil.copy(os.path.join(ROOT, "src", "tycw-server", "tycw-server", "target", "tycw-server.jar"), os.path.join(OUT, "app", "server.jar"))
+shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "port.yaml"), os.path.join(OUT, "app", "port.yaml"))
 os.makedirs(os.path.join(OUT, "db"))
 shutil.copy(os.path.join(ROOT, "downloads", "fms-db.sql"), os.path.join(OUT, "db", "init.sql"))
 for d in ("data", "logs"):
